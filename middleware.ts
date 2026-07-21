@@ -1,0 +1,35 @@
+import { NextResponse, type NextRequest } from "next/server";
+import { clerkMiddleware, createRouteMatcher } from "@clerk/nextjs/server";
+
+const isProtectedRoute = createRouteMatcher(["/dashboard(.*)"]);
+
+/**
+ * Hermetic end-to-end tests run without real Clerk credentials, so Clerk's
+ * dev-instance handshake redirect would send the browser off-site. With
+ * E2E_TESTING=1 we enforce the same route protection (unauthenticated
+ * visitors never reach /dashboard) without contacting Clerk. This flag is
+ * only read at server start and must never be set in production.
+ */
+function e2eMiddleware(req: NextRequest) {
+  if (isProtectedRoute(req)) {
+    return NextResponse.redirect(new URL("/sign-in", req.url));
+  }
+  return NextResponse.next();
+}
+
+const productionMiddleware = clerkMiddleware(async (auth, req) => {
+  if (isProtectedRoute(req)) {
+    await auth.protect();
+  }
+});
+
+export default process.env.E2E_TESTING === "1" ? e2eMiddleware : productionMiddleware;
+
+export const config = {
+  matcher: [
+    // Skip Next.js internals and all static files, unless found in search params
+    "/((?!_next|[^?]*\\.(?:html?|css|js(?!on)|jpe?g|webp|png|gif|svg|ttf|woff2?|ico|csv|docx?|xlsx?|zip|webmanifest)).*)",
+    // Always run for API routes
+    "/(api|trpc)(.*)",
+  ],
+};
