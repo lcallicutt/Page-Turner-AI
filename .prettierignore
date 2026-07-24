@@ -1,0 +1,9 @@
+node_modules
+.next
+out
+build
+coverage
+db/migrations
+package-lock.json
+playwright-report
+test-results

@@ -1,2 +1,80 @@
-# Page-Turner-AI
-Ebook Creator Steps
+# PageTurner AI
+
+PageTurner AI is a guided ebook planning, writing, publishing, and launch
+platform for creators, coaches, consultants, entrepreneurs, and first-time
+authors. It walks you from a raw idea through book vision, reader avatar,
+positioning, titles, outline, and chapters — and pairs the writing workflow
+with a protected **Resource Vault** of launch materials (planning workbook,
+Canva cover pack, launch and KDP checklists, email swipe file, and a social
+media launch pack). The initial paid offer is the **Founder Bundle** — a $47
+one-time purchase.
+
+## Technology stack
+
+- **Next.js 15** (App Router, React Server Components) + **TypeScript**
+- **Tailwind CSS 4** + **shadcn/ui**
+- **Neon PostgreSQL** + **Drizzle ORM**
+- **Clerk** authentication
+- **Zod** validation, **React Hook Form**
+- **Vitest** (unit) + **Playwright** (e2e)
+- **ESLint** + **Prettier**
+- **Vercel** deployment, **GitHub** source control
+
+See `docs/architecture.md` for the full picture.
+
+## Local setup
+
+```bash
+# 1. Install dependencies (Node 20+)
+npm install
+
+# 2. Configure environment
+cp .env.example .env.local   # then fill in Clerk + Neon values
+                             # see docs/environment-variables.md
+
+# 3. Apply database migrations
+npm run db:migrate
+
+# 4. Start the dev server
+npm run dev                  # http://localhost:3000
+```
+
+## Commands
+
+| Command                           | Purpose                               |
+| --------------------------------- | ------------------------------------- |
+| `npm run dev`                     | Start the development server          |
+| `npm run build`                   | Production build                      |
+| `npm run start`                   | Serve the production build            |
+| `npm run lint`                    | ESLint                                |
+| `npm run typecheck`               | TypeScript strict check               |
+| `npm run format` / `format:check` | Prettier                              |
+| `npm run test`                    | Vitest unit tests                     |
+| `npm run test:e2e`                | Playwright end-to-end tests           |
+| `npm run db:generate`             | Generate migrations from `db/schema/` |
+| `npm run db:migrate`              | Apply migrations to `DATABASE_URL`    |
+| `npm run db:studio`               | Browse data in Drizzle Studio         |
+
+## Documentation
+
+| Doc                                | Contents                               |
+| ---------------------------------- | -------------------------------------- |
+| `docs/architecture.md`             | Stack, directory layout, key decisions |
+| `docs/database.md`                 | Schema and migration workflow          |
+| `docs/environment-variables.md`    | Every env var and where it comes from  |
+| `docs/deployment.md`               | Vercel setup and per-deploy checklist  |
+| `docs/testing.md`                  | Unit + e2e testing guide               |
+| `docs/phase-1-repository-audit.md` | State of the repo before Phase 1       |
+
+## Deployment overview
+
+The app deploys to Vercel (framework preset: Next.js). Set the env vars from
+`.env.example` in the Vercel project, apply migrations to the target Neon
+database, and every push gets a preview deployment. Full steps:
+`docs/deployment.md`.
+
+## Branching strategy
+
+- `main` — production; never pushed to directly
+- `develop` — integration branch; feature PRs target this
+- `feature/*` — one branch per unit of work (e.g. `feature/phase-1-foundation`)

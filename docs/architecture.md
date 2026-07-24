@@ -1,0 +1,113 @@
+# Architecture
+
+PageTurner AI is a Next.js App Router application deployed on Vercel, with
+Clerk for authentication and Neon PostgreSQL (via Drizzle ORM) for data.
+
+## Stack
+
+| Concern          | Technology                                                  |
+| ---------------- | ----------------------------------------------------------- |
+| Framework        | Next.js 15 (App Router, React Server Components, Turbopack) |
+| Language         | TypeScript (strict mode)                                    |
+| Styling          | Tailwind CSS 4 + shadcn/ui (Radix primitives)               |
+| Database         | Neon PostgreSQL (serverless HTTP driver)                    |
+| ORM / migrations | Drizzle ORM + drizzle-kit                                   |
+| Authentication   | Clerk (`@clerk/nextjs`)                                     |
+| Validation       | Zod (env vars, form/action inputs)                          |
+| Forms            | React Hook Form + `@hookform/resolvers` (used from Phase 2) |
+| Unit tests       | Vitest + Testing Library                                    |
+| E2E tests        | Playwright                                                  |
+| Hosting          | Vercel                                                      |
+
+## Directory layout
+
+```
+app/
+  (marketing)/      Public pages: /, /features, /pricing, /faq, /privacy, /terms
+  (auth)/           Clerk sign-in and sign-up (catch-all routes)
+  dashboard/        Protected app shell: overview, projects, resources, account
+components/
+  ui/               shadcn/ui primitives (vendored)
+  layout/           Site + dashboard chrome (headers, sidebar, nav)
+  marketing/        Marketing-specific sections (as they grow)
+  dashboard/        Dashboard widgets (cards, checklist)
+  shared/           Cross-cutting pieces (logo)
+lib/
+  auth/             requireAuth guard + Clerk→DB user sync
+  db/               Drizzle client (lazy) + query helpers
+  validations/      Zod schemas shared by forms and server actions
+  env.ts            Environment validation (lazy, never echoes values)
+  navigation.ts     Nav config (single source of truth, unit-tested)
+  resources.ts      Resource Vault definitions
+db/
+  schema/           Drizzle table definitions
+  migrations/       Generated SQL migrations (committed)
+types/              Shared type re-exports
+hooks/              Client hooks (as they grow)
+tests/
+  unit/             Vitest
+  e2e/              Playwright
+docs/               Project documentation
+```
+
+## Key decisions
+
+### Server-first rendering
+
+Pages default to React Server Components. Client components are used only
+where interactivity requires it (mobile nav sheet, active-link highlighting,
+Radix primitives). Server-side logic lives in `lib/` modules marked with
+`server-only` so it can never leak into client bundles.
+
+### Route protection
+
+`middleware.ts` runs `clerkMiddleware` and calls `auth.protect()` for
+`/dashboard(.*)`. Every server page/action additionally derives the user via
+`requireAuth()` / `auth()` on the server — user ids are **never** accepted
+from the browser. An `E2E_TESTING=1` escape hatch replaces Clerk's middleware
+with an equivalent redirect-only guard for hermetic tests (see
+`docs/testing.md`); it must never be set in production.
+
+### User synchronization (Clerk → database)
+
+Implemented as **server-side lazy sync** (`lib/auth/sync-user.ts`): on every
+authenticated dashboard entry, the local `users` row is upserted keyed on the
+unique `clerk_user_id`, and a default `user_access` row is created if absent.
+
+Why this over a Clerk webhook (for now):
+
+- **Cannot miss events.** Webhook deliveries can fail or arrive before the
+  app is deployed; lazy sync self-heals on the next request.
+- **No extra secret/endpoint.** No `CLERK_WEBHOOK_SIGNING_SECRET`, no public
+  unauthenticated endpoint to defend in Phase 1.
+- **Idempotent.** `INSERT … ON CONFLICT (clerk_user_id) DO UPDATE` makes
+  duplicates impossible.
+
+A webhook (`user.updated`, `user.deleted`) can be added later for
+near-real-time profile propagation and account-deletion cleanup; the upsert
+already tolerates that coexistence.
+
+### Environment validation
+
+`lib/env.ts` validates server env vars with Zod **lazily** (on first use),
+so `next build` and tooling never require real secrets, while any runtime
+path that touches the DB or auth fails fast with a descriptive error that
+lists variable _names_ only — never values.
+
+### Database access
+
+`lib/db/index.ts` creates the Drizzle client lazily over Neon's serverless
+HTTP driver (works in Node and edge runtimes). All query helpers scope reads
+and writes by the authenticated user's id resolved server-side.
+
+## Prepared extension points (later phases)
+
+- **Payments (Stripe):** `user_access` already models entitlements
+  (`access_level`, `founder_status`); a Stripe webhook will write to it.
+  No Stripe code exists yet by design.
+- **AI provider (Anthropic):** `user_access.ai_monthly_limit` /
+  `ai_usage_current_period` reserve usage accounting; AI calls will live in
+  server actions under `lib/` with per-user limit checks.
+- **Book workflow:** `projects.current_stage` enumerates the future pipeline
+  (planning → positioning → titles → outline → writing → publishing →
+  launch); outline/chapter/version tables arrive in Phase 2.
