@@ -1,21 +1,40 @@
 import { index, integer, pgEnum, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
 import { users } from "./users";
 
+/**
+ * Lifecycle status of a book project. Phase 2 replaces the Phase 1
+ * placeholder values with the publishing-journey vocabulary the product uses.
+ */
 export const projectStatusEnum = pgEnum("project_status", [
-  "draft",
-  "in_progress",
-  "completed",
+  "planning",
+  "outline",
+  "writing",
+  "editing",
+  "publishing",
+  "launched",
   "archived",
 ]);
 
+/** Current step within the guided planning workflow. */
 export const projectStageEnum = pgEnum("project_stage", [
-  "planning",
+  "book-vision",
+  "reader-avatar",
   "positioning",
-  "titles",
-  "outline",
-  "writing",
-  "publishing",
-  "launch",
+  "writing-plan",
+  "chapter-plan",
+  "plan-summary",
+]);
+
+export const bookTypeEnum = pgEnum("book_type", [
+  "nonfiction-ebook",
+  "business-guide",
+  "how-to-guide",
+  "workbook",
+  "self-help",
+  "faith-based",
+  "memoir",
+  "lead-magnet",
+  "other",
 ]);
 
 export const projects = pgTable(
@@ -26,13 +45,21 @@ export const projects = pgTable(
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
     title: text("title").notNull(),
-    status: projectStatusEnum("status").notNull().default("draft"),
-    currentStage: projectStageEnum("current_stage").notNull().default("planning"),
+    internalDescription: text("internal_description"),
+    bookType: bookTypeEnum("book_type").notNull().default("nonfiction-ebook"),
+    status: projectStatusEnum("status").notNull().default("planning"),
+    currentStage: projectStageEnum("current_stage").notNull().default("book-vision"),
     progressPercentage: integer("progress_percentage").notNull().default(0),
+    lastOpenedAt: timestamp("last_opened_at", { withTimezone: true }),
+    archivedAt: timestamp("archived_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (table) => [index("projects_user_id_idx").on(table.userId)],
+  (table) => [
+    index("projects_user_id_idx").on(table.userId),
+    // Dashboard lists are always "my projects, most recently updated first".
+    index("projects_user_updated_idx").on(table.userId, table.updatedAt),
+  ],
 );
 
 export type Project = typeof projects.$inferSelect;

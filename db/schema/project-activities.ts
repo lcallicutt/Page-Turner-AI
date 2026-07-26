@@ -1,0 +1,42 @@
+import { index, jsonb, pgEnum, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { projects } from "./projects";
+import { users } from "./users";
+
+export const activityTypeEnum = pgEnum("activity_type", [
+  "project_created",
+  "planning_step_completed",
+  "planning_completed",
+  "project_renamed",
+  "project_duplicated",
+  "project_archived",
+  "project_restored",
+]);
+
+/**
+ * Lightweight activity feed powering the dashboard's "Recent Activity" card.
+ * `metadata` holds only non-sensitive identifiers (e.g. which step was
+ * completed) — never manuscript or planning prose.
+ */
+export const projectActivities = pgTable(
+  "project_activities",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    projectId: uuid("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    activityType: activityTypeEnum("activity_type").notNull(),
+    description: text("description").notNull(),
+    metadata: jsonb("metadata").$type<Record<string, string | number>>(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index("project_activities_user_created_idx").on(table.userId, table.createdAt),
+    index("project_activities_project_id_idx").on(table.projectId),
+  ],
+);
+
+export type ProjectActivity = typeof projectActivities.$inferSelect;
+export type NewProjectActivity = typeof projectActivities.$inferInsert;
