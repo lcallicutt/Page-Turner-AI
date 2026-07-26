@@ -1,0 +1,124 @@
+# Security
+
+## Identity
+
+Clerk owns authentication. PageTurner AI never stores passwords, session
+tokens, or any auth credential — `users` holds only a Clerk id, email, and
+name.
+
+Two layers protect application routes:
+
+1. **Middleware** (`middleware.ts`) runs `clerkMiddleware` and calls
+   `auth.protect()` for `/dashboard(.*)`, redirecting signed-out visitors.
+2. **Per-request checks** — every protected page and every server action
+   independently resolves the caller with `requireAuth()` /
+   `getCurrentUserId()`. Middleware alone is never treated as sufficient.
+
+`getCurrentUserId()` (`lib/auth/current-user.ts`) is the only sanctioned way
+to obtain an owner id. It reads the Clerk session and maps it to the internal
+`users.id`; it takes no arguments, so **no request input can influence which
+user's data is addressed**.
+
+## Ownership enforcement
+
+Ownership is a **predicate in the query**, not a check after the fact:
+
+```ts
+.where(and(eq(projects.id, projectId), eq(projects.userId, userId)))
+```
+
+Consequences:
+
+- A project owned by someone else returns `null` — identical to a project that
+  does not exist. Pages render a plain not-found, so the response never
+  discloses whether the id is real or who owns it.
+- `findOwnedProjectWithPlan` performs the ownership lookup first and returns
+  early. A non-owner's request never issues a query for the plan or chapters
+  at all.
+- Child queries (`book_plans`, `chapter_plan_items`) carry their own
+  `user_id` predicate as well, so a mistake in one layer is not sufficient to
+  leak data.
+
+This is verified two ways: unit tests inspect the generated SQL through
+Drizzle's proxy driver, and integration tests run the same functions against a
+real PostgreSQL database with two users (see `docs/testing.md`).
+
+## Input validation and mass assignment
+
+Every mutation validates with Zod before touching the database
+(`lib/validations/`). Two protections matter most:
+
+- **Discriminated autosave payloads.** `planningStepPayloadSchema` is a
+  discriminated union keyed on `step`. Each variant permits only that
+  section's fields, so a payload claiming `step: "book-vision"` cannot write a
+  positioning column — and no payload can write `userId`, `progressPercentage`,
+  or `planningCompletedAt`.
+- **Explicit column whitelists.** `updateProjectAction` builds its `set`
+  object field by field. Ownership and progress columns are not assignable
+  from client input.
+
+All free-text fields are length-bounded (`LIMITS` in
+`lib/validations/project.ts`) so a payload cannot balloon a row.
+
+## Destructive actions
+
+- **Delete** requires the user to type the exact project title. The expected
+  title is read from the **owned row on the server**; the client's copy is
+  never trusted. The delete statement itself is still scoped by
+  `user_id`.
+- **Archive** is the recommended alternative and is reversible — it sets
+  `archived_at` rather than removing data.
+- **Duplicate** runs in a transaction so a partial copy cannot be left behind,
+  and copies only planning content. Billing, export, and AI-usage records are
+  deliberately not copied.
+- **Completion** re-validates requirements server-side. A client cannot mark a
+  plan complete by calling the action early.
+
+## Logging
+
+`logSafely` records **only the error's name** (`TypeError`, `DatabaseError`,
+…) with a scope tag. Error messages, stacks, query text, and connection
+strings are never logged, and **planning prose is never logged anywhere** —
+what a user writes about their book stays in the database.
+
+Error boundaries log only Next.js's error `digest`.
+
+Activity entries store project titles and step keys only, never answer
+content.
+
+## Errors returned to the client
+
+Server actions return a fixed set of human-readable messages
+(`GENERIC_ERROR`, `NOT_FOUND_ERROR`, or a specific validation message). No
+database error text, constraint name, or stack ever reaches the browser.
+
+## Transactions
+
+Multi-table operations run inside `db.transaction`:
+
+- Project creation (project + book plan + activity)
+- Project duplication (project + plan + chapters + activity)
+- Chapter plan replacement (delete + reinsert)
+- Planning completion (plan update + activity)
+
+## Transport and headers
+
+`next.config.ts` sets `X-Content-Type-Options`, `X-Frame-Options`,
+`Referrer-Policy`, and a restrictive `Permissions-Policy` on all routes.
+
+## Test-only escape hatch
+
+`E2E_TESTING=1` replaces Clerk's middleware with a redirect-only guard so
+end-to-end tests can run without third-party credentials. It enforces the same
+route protection (signed-out visitors never reach `/dashboard`) and is set
+only by `playwright.config.ts`. **It must never be set in any deployed
+environment**, which is called out in `docs/environment-variables.md` and
+`docs/deployment.md`.
+
+## Secrets
+
+No secret is committed. `.env.example` holds placeholders only, `.env*` is
+gitignored (except the example), and `lib/env.ts` validates configuration
+while reporting variable **names** only — never values. Only
+`NEXT_PUBLIC_`-prefixed variables reach the browser, and none of them is a
+secret.

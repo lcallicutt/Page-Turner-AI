@@ -12,9 +12,51 @@ Located in `tests/unit/`. Current coverage:
 - `env.test.ts` — environment validation: missing/invalid vars produce
   descriptive errors that never echo values.
 - `schema.test.ts` — database schema shape: table names, columns, unique
-  constraints, and foreign keys for all four Phase 1 tables.
+  constraints, and foreign keys.
 - `navigation.test.tsx` — navigation config integrity, footer link
   rendering, and the six Resource Vault definitions.
+- `progress.test.ts` — the progress model: section weights sum to 100, blank
+  chapters do not inflate progress, required-field logic, and the guarantee
+  that a finished plan never reports 100% overall project progress.
+- `writing-plan.test.ts` — schedule arithmetic: writing days, weekly output,
+  calendar fit, the suggested daily goal when a window is too short, date
+  maths, and chapter word-count comparison.
+- `validations.test.ts` — Zod rules including cross-field writing-plan
+  constraints and the discriminated autosave payload (a step cannot write
+  another section's fields).
+- `copy-title.test.ts` — duplication titles ("Copy" → "Copy 2" → "Copy 3")
+  and length clamping.
+- `ownership.test.ts` — runs the real query builders through Drizzle's proxy
+  driver and asserts on the **generated SQL**, so a dropped `user_id`
+  predicate fails the suite.
+- `planning-a11y.test.tsx` — rendering tests for label/description/error
+  wiring, the error summary, save-status live region, dynamic list fields,
+  and the wizard step navigator.
+
+Test data comes from `tests/unit/factories.ts` — synthetic fixtures only, no
+production accounts.
+
+## Integration tests (real PostgreSQL)
+
+```bash
+TEST_DATABASE_URL="postgresql://user@host:5432/dbname" npm run test
+```
+
+`tests/integration/` runs the actual query helpers against a real database, so
+ownership scoping, cascade deletes, array round-trips, and unique constraints
+are verified by PostgreSQL itself rather than by a stub. The suite **skips
+cleanly when `TEST_DATABASE_URL` is unset**, so the default `npm run test` needs
+no database.
+
+Point it at a disposable database with the migrations already applied:
+
+```bash
+createdb pageturner_test
+DATABASE_URL="postgresql://...pageturner_test" npm run db:migrate
+TEST_DATABASE_URL="postgresql://...pageturner_test" npm run test
+```
+
+The suite creates its own users and cleans up after itself.
 
 Vitest runs with jsdom and Testing Library; the `server-only` package is
 aliased to a no-op so server modules can be imported in tests
@@ -45,13 +87,20 @@ Current specs:
   (features/pricing/faq), privacy and terms pages.
 - `auth.spec.ts` — unauthenticated `/dashboard` and `/dashboard/resources`
   redirect to sign-in; plus a skipped authenticated-shell spec (below).
+- `planning.spec.ts` — every Phase 2 planning route redirects a signed-out
+  visitor to sign-in (runs unconditionally), plus the full authenticated
+  journey (gated, below): create a project, complete Book Vision, blocked
+  progress on missing required fields, leave-and-resume, writing-plan
+  validation, chapter reordering, summary, duplication, deletion
+  confirmation, and the cross-user access check.
 
 ### Authenticated mode (optional)
 
-The "authenticated dashboard" spec is skipped unless
-`E2E_CLERK_USER_EMAIL` / `E2E_CLERK_USER_PASSWORD` are set. Enabling it
-properly requires a Clerk **test instance** and the `@clerk/testing`
-package to automate sign-in; wire that up when test credentials exist.
+The authenticated specs are skipped unless `E2E_CLERK_USER_EMAIL` /
+`E2E_CLERK_USER_PASSWORD` are set. Enabling them requires a Clerk **test
+instance**, the `@clerk/testing` package to automate sign-in, and a
+`DATABASE_URL` pointing at a disposable database. Wire that up when test
+credentials exist — the specs themselves are already written.
 
 ### Sandboxed CI environments
 

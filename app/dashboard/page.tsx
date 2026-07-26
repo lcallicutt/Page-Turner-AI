@@ -3,7 +3,10 @@ import { currentUser } from "@clerk/nextjs/server";
 import { ArrowRight, BookOpen, Crown, Library, Plus } from "lucide-react";
 
 import { requireAuth } from "@/lib/auth/require-user";
+import { getCurrentUserId } from "@/lib/auth/current-user";
 import { getDashboardSummary } from "@/lib/db/queries";
+import { listRecentActivity } from "@/lib/db/projects";
+import { logSafely } from "@/lib/actions/action-result";
 import { resources } from "@/lib/resources";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -17,15 +20,32 @@ import {
 import { Progress } from "@/components/ui/progress";
 import { GettingStartedChecklist } from "@/components/dashboard/getting-started-checklist";
 
+type Activity = Awaited<ReturnType<typeof listRecentActivity>>[number];
+
+function formatDate(date: Date) {
+  return new Intl.DateTimeFormat("en-US", { dateStyle: "medium" }).format(date);
+}
+
 export default async function DashboardOverviewPage() {
   const { clerkUserId } = await requireAuth();
   const user = await currentUser();
   const summary = await getDashboardSummary(clerkUserId);
+  const userId = await getCurrentUserId();
+
+  let activity: Activity[] = [];
+  if (userId) {
+    try {
+      activity = await listRecentActivity(userId);
+    } catch (error) {
+      logSafely("dashboard-activity", error);
+    }
+  }
 
   const firstName = user?.firstName ?? "there";
   const projectCount = summary?.projectCount ?? 0;
   const resourcesCompleted = summary?.resourcesCompleted ?? 0;
   const vaultProgress = Math.round((resourcesCompleted / resources.length) * 100);
+  const planningProgress = summary?.bestPlanningProgress ?? 0;
   const isFounder = summary?.access?.founderStatus ?? false;
 
   return (
@@ -56,8 +76,19 @@ export default async function DashboardOverviewPage() {
                 : `${projectCount} book${projectCount === 1 ? "" : "s"} in progress.`}
             </CardDescription>
           </CardHeader>
-          <CardContent>
-            <Button variant="outline" size="sm" asChild>
+          <CardContent className="flex flex-col gap-3">
+            {projectCount > 0 && (
+              <>
+                <Progress
+                  value={planningProgress}
+                  aria-label={`Latest book planning progress: ${planningProgress} percent`}
+                />
+                <p className="text-muted-foreground text-sm">
+                  Latest plan is {planningProgress}% complete
+                </p>
+              </>
+            )}
+            <Button variant="outline" size="sm" asChild className="self-start">
               <Link href="/dashboard/projects">
                 View books
                 <ArrowRight className="size-4" aria-hidden="true" />
@@ -76,7 +107,7 @@ export default async function DashboardOverviewPage() {
           </CardHeader>
           <CardContent className="flex flex-col gap-3">
             <Progress value={vaultProgress} aria-label="Resource Vault progress" />
-            <Button variant="outline" size="sm" asChild>
+            <Button variant="outline" size="sm" asChild className="self-start">
               <Link href="/dashboard/resources">
                 Open the vault
                 <ArrowRight className="size-4" aria-hidden="true" />
@@ -104,16 +135,37 @@ export default async function DashboardOverviewPage() {
       </div>
 
       <div className="grid gap-6 lg:grid-cols-2">
-        <GettingStartedChecklist />
+        <GettingStartedChecklist
+          hasProject={projectCount > 0}
+          planningProgress={planningProgress}
+        />
         <Card>
           <CardHeader>
             <CardTitle>Recent Activity</CardTitle>
-            <CardDescription>Your latest work will appear here.</CardDescription>
+            <CardDescription>Your latest work across all books.</CardDescription>
           </CardHeader>
           <CardContent>
-            <p className="text-muted-foreground text-sm">
-              No activity yet. Start a new book to see your progress here.
-            </p>
+            {activity.length === 0 ? (
+              <p className="text-muted-foreground text-sm">
+                No activity yet. Start a new book to see your progress here.
+              </p>
+            ) : (
+              <ul className="flex flex-col gap-3">
+                {activity.map((entry) => (
+                  <li key={entry.id} className="flex flex-col gap-0.5">
+                    <Link
+                      href={`/dashboard/projects/${entry.projectId}`}
+                      className="text-sm font-medium hover:underline"
+                    >
+                      {entry.description}
+                    </Link>
+                    <span className="text-muted-foreground text-xs">
+                      {formatDate(entry.createdAt)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
           </CardContent>
         </Card>
       </div>

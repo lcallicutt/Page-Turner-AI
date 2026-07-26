@@ -1,0 +1,145 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { ArrowRight, Check, Circle, Settings } from "lucide-react";
+
+import { requireAuth } from "@/lib/auth/require-user";
+import { getCurrentUserId } from "@/lib/auth/current-user";
+import { findOwnedProjectWithPlan } from "@/lib/db/projects";
+import { touchProjectOpened } from "@/lib/actions/projects";
+import { calculatePlanningProgress, getStepRequirements } from "@/lib/planning/progress";
+import { PLANNING_STEPS } from "@/lib/planning/steps";
+import { BOOK_TYPES, PROJECT_STATUSES } from "@/lib/validations/project";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Progress } from "@/components/ui/progress";
+
+export const metadata: Metadata = {
+  title: "Project Overview",
+};
+
+function label(options: readonly { value: string; label: string }[], value: string) {
+  return options.find((option) => option.value === value)?.label ?? value;
+}
+
+export default async function ProjectOverviewPage({
+  params,
+}: {
+  params: Promise<{ projectId: string }>;
+}) {
+  await requireAuth();
+  const { projectId } = await params;
+
+  const userId = await getCurrentUserId();
+  if (!userId) notFound();
+
+  const loaded = await findOwnedProjectWithPlan(projectId, userId);
+  if (!loaded) notFound();
+
+  const { project, plan, chapters } = loaded;
+  await touchProjectOpened(projectId, userId);
+
+  const planningProgress = calculatePlanningProgress(plan, chapters);
+  const requirements = getStepRequirements(plan, chapters);
+  const nextStep = PLANNING_STEPS.find((step) => !requirements[step.key]) ?? PLANNING_STEPS[0];
+
+  return (
+    <div className="mx-auto flex w-full max-w-3xl flex-col gap-6">
+      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
+        <div className="flex flex-col gap-3">
+          <h1 className="text-2xl font-bold tracking-tight">{project.title}</h1>
+          <div className="flex flex-wrap gap-2">
+            <Badge variant="secondary">{label(BOOK_TYPES, project.bookType)}</Badge>
+            <Badge variant="outline">{label(PROJECT_STATUSES, project.status)}</Badge>
+            {plan?.planningCompletedAt && <Badge>Planning complete</Badge>}
+          </div>
+          {project.internalDescription && (
+            <p className="text-muted-foreground max-w-prose text-sm">
+              {project.internalDescription}
+            </p>
+          )}
+        </div>
+        <Button variant="outline" size="sm" asChild>
+          <Link href={`/dashboard/projects/${projectId}/settings`}>
+            <Settings className="size-4" aria-hidden="true" />
+            Settings
+          </Link>
+        </Button>
+      </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle asChild>
+            <h2 className="text-lg">Planning progress</h2>
+          </CardTitle>
+          <CardDescription>
+            {planningProgress}% of your book plan is complete. Planning is the first quarter of
+            the full publishing journey.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-6">
+          <Progress
+            value={planningProgress}
+            aria-label={`Planning progress: ${planningProgress} percent complete`}
+          />
+
+          <ol className="flex flex-col gap-1">
+            {PLANNING_STEPS.map((step) => {
+              const isDone = requirements[step.key];
+              return (
+                <li key={step.key}>
+                  <Link
+                    href={
+                      step.key === "plan-summary"
+                        ? `/dashboard/projects/${projectId}/summary`
+                        : `/dashboard/projects/${projectId}/plan?step=${step.key}`
+                    }
+                    className="hover:bg-accent/50 flex items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors"
+                  >
+                    {isDone ? (
+                      <Check className="text-primary size-4 shrink-0" aria-hidden="true" />
+                    ) : (
+                      <Circle
+                        className="text-muted-foreground size-4 shrink-0"
+                        aria-hidden="true"
+                      />
+                    )}
+                    <span className="flex-1">{step.title}</span>
+                    <span className="text-muted-foreground text-xs">
+                      {isDone ? "Complete" : "Not finished"}
+                    </span>
+                  </Link>
+                </li>
+              );
+            })}
+          </ol>
+
+          <div className="flex flex-wrap gap-2">
+            <Button asChild>
+              <Link
+                href={
+                  nextStep.key === "plan-summary"
+                    ? `/dashboard/projects/${projectId}/summary`
+                    : `/dashboard/projects/${projectId}/plan?step=${nextStep.key}`
+                }
+              >
+                Continue planning
+                <ArrowRight className="size-4" aria-hidden="true" />
+              </Link>
+            </Button>
+            <Button variant="outline" asChild>
+              <Link href={`/dashboard/projects/${projectId}/summary`}>View plan summary</Link>
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}

@@ -30,11 +30,14 @@ components/
   ui/               shadcn/ui primitives (vendored)
   layout/           Site + dashboard chrome (headers, sidebar, nav)
   marketing/        Marketing-specific sections (as they grow)
-  dashboard/        Dashboard widgets (cards, checklist)
+  dashboard/        Dashboard widgets (project cards, menus, dialogs)
+  planning/         Wizard shell, fields, step forms, chapter planner
   shared/           Cross-cutting pieces (logo)
 lib/
-  auth/             requireAuth guard + Clerk→DB user sync
-  db/               Drizzle client (lazy) + query helpers
+  actions/          Server actions (projects, planning) + shared result type
+  auth/             requireAuth guard, current-user resolution, Clerk→DB sync
+  db/               Drizzle client (lazy) + ownership-scoped query helpers
+  planning/         Steps, progress model, writing-plan maths (pure, tested)
   validations/      Zod schemas shared by forms and server actions
   env.ts            Environment validation (lazy, never echoes values)
   navigation.ts     Nav config (single source of truth, unit-tested)
@@ -45,7 +48,8 @@ db/
 types/              Shared type re-exports
 hooks/              Client hooks (as they grow)
 tests/
-  unit/             Vitest
+  unit/             Vitest (+ test-data factories)
+  integration/      Vitest against a real PostgreSQL database (opt-in)
   e2e/              Playwright
 docs/               Project documentation
 ```
@@ -100,6 +104,29 @@ lists variable _names_ only — never values.
 HTTP driver (works in Node and edge runtimes). All query helpers scope reads
 and writes by the authenticated user's id resolved server-side.
 
+### Mutations: server actions
+
+Mutations are Server Actions in `lib/actions/`, not route handlers — the app
+has no external API consumers, and actions keep validation, authorization, and
+the database call in one server-side unit. Route handlers are reserved for
+webhooks and integrations that genuinely need an HTTP surface.
+
+Every action follows the same shape:
+
+1. Resolve the caller with `getCurrentUserId()` (no client input involved).
+2. Parse the payload with a Zod schema.
+3. Verify ownership with an owner-scoped query.
+4. Perform the write, using a transaction when more than one table changes.
+5. Return an `ActionResult` — a fixed, user-safe message on failure.
+
+See `docs/security.md` for the guarantees this provides.
+
+### Progress is derived, never asserted
+
+Planning progress and project progress are computed from saved answers
+(`lib/planning/progress.ts`) and re-derived server-side after every save. The
+client cannot report its own progress. See `docs/progress-model.md`.
+
 ## Prepared extension points (later phases)
 
 - **Payments (Stripe):** `user_access` already models entitlements
@@ -108,6 +135,8 @@ and writes by the authenticated user's id resolved server-side.
 - **AI provider (Anthropic):** `user_access.ai_monthly_limit` /
   `ai_usage_current_period` reserve usage accounting; AI calls will live in
   server actions under `lib/` with per-user limit checks.
-- **Book workflow:** `projects.current_stage` enumerates the future pipeline
-  (planning → positioning → titles → outline → writing → publishing →
-  launch); outline/chapter/version tables arrive in Phase 2.
+- **Book workflow:** Phase 2 delivered the planning pipeline
+  (`book-vision` → `reader-avatar` → `positioning` → `writing-plan` →
+  `chapter-plan` → `plan-summary`). Outline generation, chapter drafts, and
+  version history arrive in Phase 3+; `projects.current_stage` and
+  `PLANNING_SHARE_OF_PROJECT` are the two places to extend.

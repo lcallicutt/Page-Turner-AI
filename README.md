@@ -3,7 +3,7 @@
 PageTurner AI is a guided ebook planning, writing, publishing, and launch
 platform for creators, coaches, consultants, entrepreneurs, and first-time
 authors. It walks you from a raw idea through book vision, reader avatar,
-positioning, titles, outline, and chapters — and pairs the writing workflow
+positioning, writing plan, and chapter outline — and pairs the writing workflow
 with a protected **Resource Vault** of launch materials (planning workbook,
 Canva cover pack, launch and KDP checklists, email swipe file, and a social
 media launch pack). The initial paid offer is the **Founder Bundle** — a $47
@@ -49,7 +49,7 @@ npm run dev                  # http://localhost:3000
 | `npm run lint`                    | ESLint                                |
 | `npm run typecheck`               | TypeScript strict check               |
 | `npm run format` / `format:check` | Prettier                              |
-| `npm run test`                    | Vitest unit tests                     |
+| `npm run test`                    | Vitest unit + integration tests       |
 | `npm run test:e2e`                | Playwright end-to-end tests           |
 | `npm run db:generate`             | Generate migrations from `db/schema/` |
 | `npm run db:migrate`              | Apply migrations to `DATABASE_URL`    |
@@ -57,14 +57,17 @@ npm run dev                  # http://localhost:3000
 
 ## Documentation
 
-| Doc                                | Contents                               |
-| ---------------------------------- | -------------------------------------- |
-| `docs/architecture.md`             | Stack, directory layout, key decisions |
-| `docs/database.md`                 | Schema and migration workflow          |
-| `docs/environment-variables.md`    | Every env var and where it comes from  |
-| `docs/deployment.md`               | Vercel setup and per-deploy checklist  |
-| `docs/testing.md`                  | Unit + e2e testing guide               |
-| `docs/phase-1-repository-audit.md` | State of the repo before Phase 1       |
+| Doc                                | Contents                                 |
+| ---------------------------------- | ---------------------------------------- |
+| `docs/architecture.md`             | Stack, directory layout, key decisions   |
+| `docs/database.md`                 | Schema and migration workflow            |
+| `docs/progress-model.md`           | How planning and project progress differ |
+| `docs/security.md`                 | Auth, ownership, validation, logging     |
+| `docs/phase-2-guided-planning.md`  | The guided planning workflow             |
+| `docs/environment-variables.md`    | Every env var and where it comes from    |
+| `docs/deployment.md`               | Vercel setup and per-deploy checklist    |
+| `docs/testing.md`                  | Unit, integration, and e2e testing       |
+| `docs/phase-1-repository-audit.md` | State of the repo before Phase 1         |
 
 ## Deployment overview
 

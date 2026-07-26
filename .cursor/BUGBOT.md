@@ -29,7 +29,7 @@ codebase is built on (see `docs/architecture.md`).
 ## Secrets & environment variables
 
 - **Never log or echo secret values.** Error messages and logs may reference
-  variable *names* but never their values (see `lib/env.ts`). Flag
+  variable _names_ but never their values (see `lib/env.ts`). Flag
   `console.*`/thrown errors that interpolate `process.env.*` values,
   connection strings, tokens, or full caught-error objects that could contain
   them.

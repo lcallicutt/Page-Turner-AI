@@ -1,12 +1,23 @@
 import "server-only";
-import { count, eq } from "drizzle-orm";
+import { count, desc, eq, isNull, and } from "drizzle-orm";
 import { getDb } from "@/lib/db";
-import { projects, resourceProgress, userAccess, users, type UserAccess } from "@/db/schema";
+import {
+  bookPlans,
+  chapterPlanItems,
+  projects,
+  resourceProgress,
+  userAccess,
+  users,
+  type UserAccess,
+} from "@/db/schema";
+import { calculatePlanningProgress } from "@/lib/planning/progress";
 
 export type DashboardSummary = {
   projectCount: number;
   resourcesCompleted: number;
   access: UserAccess | null;
+  /** Best planning progress across the user's active projects, 0–100. */
+  bestPlanningProgress: number;
 };
 
 /**
@@ -24,12 +35,19 @@ export async function getDashboardSummary(
       .from(users)
       .where(eq(users.clerkUserId, clerkUserId))
       .limit(1);
-    if (!user) return { projectCount: 0, resourcesCompleted: 0, access: null };
+    if (!user) {
+      return {
+        projectCount: 0,
+        resourcesCompleted: 0,
+        access: null,
+        bestPlanningProgress: 0,
+      };
+    }
 
     const [projectRow] = await db
       .select({ value: count() })
       .from(projects)
-      .where(eq(projects.userId, user.id));
+      .where(and(eq(projects.userId, user.id), isNull(projects.archivedAt)));
 
     const [completedRow] = await db
       .select({ value: count() })
@@ -46,6 +64,7 @@ export async function getDashboardSummary(
       projectCount: projectRow?.value ?? 0,
       resourcesCompleted: completedRow?.value ?? 0,
       access: access ?? null,
+      bestPlanningProgress: await getBestPlanningProgress(user.id),
     };
   } catch (error) {
     console.error(
@@ -53,4 +72,39 @@ export async function getDashboardSummary(
     );
     return null;
   }
+}
+
+/**
+ * Planning progress for the user's most recently updated active project.
+ * Used to show workbook progress on the Resource Vault card.
+ */
+export async function getBestPlanningProgress(userId: string): Promise<number> {
+  const db = getDb();
+
+  const [latest] = await db
+    .select({ id: projects.id })
+    .from(projects)
+    .where(and(eq(projects.userId, userId), isNull(projects.archivedAt)))
+    .orderBy(desc(projects.updatedAt))
+    .limit(1);
+
+  if (!latest) return 0;
+
+  const [plan] = await db
+    .select()
+    .from(bookPlans)
+    .where(and(eq(bookPlans.projectId, latest.id), eq(bookPlans.userId, userId)))
+    .limit(1);
+
+  const chapters = await db
+    .select({
+      workingTitle: chapterPlanItems.workingTitle,
+      mainTopic: chapterPlanItems.mainTopic,
+      keyPoints: chapterPlanItems.keyPoints,
+      readerOutcome: chapterPlanItems.readerOutcome,
+    })
+    .from(chapterPlanItems)
+    .where(and(eq(chapterPlanItems.projectId, latest.id), eq(chapterPlanItems.userId, userId)));
+
+  return calculatePlanningProgress(plan ?? null, chapters as never);
 }
