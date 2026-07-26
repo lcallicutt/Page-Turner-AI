@@ -6,20 +6,26 @@ export type ResourceDefinition = {
   description: string;
   type: string;
   state: ResourceState;
+  /** Where "View Resource" leads when the resource is available. */
+  href?: string;
+  /** Button wording when the resource opens an in-app experience. */
+  actionLabel?: string;
 };
 
 /**
- * The six Founder Bundle resources. Phase 1 ships these as placeholders;
- * later phases attach real content and AI-powered tools to each key.
+ * The six Founder Bundle resources. Resource #1 became the interactive
+ * planning workbook in Phase 2; the rest arrive in later phases.
  */
 export const resources: ResourceDefinition[] = [
   {
     key: "ebook-planning-workbook",
     name: "Ebook Planning Workbook",
     description:
-      "A structured workbook that walks you through defining your book's vision, audience, and promise before you write a word.",
+      "A guided, interactive workbook that walks you through your book's vision, reader, positioning, writing plan, and chapter outline — and saves everything as you go.",
     type: "Interactive workbook",
-    state: "coming_soon",
+    state: "available",
+    href: "/dashboard/projects",
+    actionLabel: "Open Workbook",
   },
   {
     key: "canva-book-cover-pack",
@@ -62,3 +68,5 @@ export const resources: ResourceDefinition[] = [
     state: "coming_soon",
   },
 ];
+
+export const PLANNING_WORKBOOK_KEY = "ebook-planning-workbook";
