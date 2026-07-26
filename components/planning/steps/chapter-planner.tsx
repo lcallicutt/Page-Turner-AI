@@ -97,7 +97,13 @@ export function ChapterPlanner({
   };
 
   const removeChapter = (index: number) => {
-    setChapters((current) => current.filter((_, i) => i !== index));
+    setChapters((current) => {
+      const next = current.filter((_, i) => i !== index);
+      // Never autosave an empty list: chapter saves replace the whole plan, so
+      // an empty payload would delete every stored chapter. Keeping one blank
+      // card also gives the user somewhere to type next.
+      return next.length > 0 ? next : [{ ...EMPTY_CHAPTER }];
+    });
     setAnnouncement(`Chapter ${index + 1} removed.`);
   };
 

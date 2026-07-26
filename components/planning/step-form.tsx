@@ -16,7 +16,7 @@ import {
 import { ErrorSummary } from "@/components/planning/field";
 import { SaveStatusIndicator } from "@/components/planning/save-status";
 import { useAutosave } from "@/hooks/use-autosave";
-import { savePlanningStepAction } from "@/lib/actions/planning";
+import { recordStepCompletedAction, savePlanningStepAction } from "@/lib/actions/planning";
 import {
   getNextStep,
   getPreviousStep,
@@ -97,6 +97,9 @@ export function StepForm<T extends Record<string, unknown>>({
       setIsNavigating(false);
       return;
     }
+    // The step's required answers are present and persisted, so this is the
+    // point at which it is genuinely complete.
+    void recordStepCompletedAction({ projectId, step });
     router.push(
       nextStep
         ? `/dashboard/projects/${projectId}/plan?step=${nextStep}`
@@ -117,8 +120,14 @@ export function StepForm<T extends Record<string, unknown>>({
   const handleBack = async () => {
     if (!previousStep) return;
     setIsNavigating(true);
-    // Going back keeps whatever has been written, even if incomplete.
-    await saveNow();
+    // Going back keeps whatever has been written, even if incomplete — but a
+    // failed save must not look like a successful one, so stay put and let
+    // the error state show.
+    const saved = await saveNow();
+    if (!saved) {
+      setIsNavigating(false);
+      return;
+    }
     router.push(`/dashboard/projects/${projectId}/plan?step=${previousStep}`);
   };
 

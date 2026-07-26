@@ -45,7 +45,7 @@ export default async function DashboardOverviewPage() {
   const projectCount = summary?.projectCount ?? 0;
   const resourcesCompleted = summary?.resourcesCompleted ?? 0;
   const vaultProgress = Math.round((resourcesCompleted / resources.length) * 100);
-  const planningProgress = summary?.bestPlanningProgress ?? 0;
+  const planningProgress = summary?.latestPlanningProgress ?? 0;
   const isFounder = summary?.access?.founderStatus ?? false;
 
   return (

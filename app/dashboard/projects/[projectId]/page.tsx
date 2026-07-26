@@ -5,8 +5,7 @@ import { ArrowRight, Check, Circle, Settings } from "lucide-react";
 
 import { requireAuth } from "@/lib/auth/require-user";
 import { getCurrentUserId } from "@/lib/auth/current-user";
-import { findOwnedProjectWithPlan } from "@/lib/db/projects";
-import { touchProjectOpened } from "@/lib/actions/projects";
+import { findOwnedProjectWithPlan, touchProjectOpened } from "@/lib/db/projects";
 import { calculatePlanningProgress, getStepRequirements } from "@/lib/planning/progress";
 import { PLANNING_STEPS } from "@/lib/planning/steps";
 import { BOOK_TYPES, PROJECT_STATUSES } from "@/lib/validations/project";

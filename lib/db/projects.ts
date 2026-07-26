@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, desc, eq, isNull } from "drizzle-orm";
+import { and, asc, desc, eq, isNull, sql } from "drizzle-orm";
 import { getDb } from "@/lib/db";
 import {
   bookPlans,
@@ -117,4 +117,26 @@ export async function listRecentActivity(userId: string, limit = 5) {
     .where(eq(projectActivities.userId, userId))
     .orderBy(desc(projectActivities.createdAt))
     .limit(limit);
+}
+
+/**
+ * Record that a project was opened.
+ *
+ * Deliberately **not** a server action: it is called from server components
+ * that have already authorized the caller. Exporting it from a `"use server"`
+ * module would expose it as a client-callable endpoint taking a user id.
+ * Best-effort — a failure here must never break rendering.
+ */
+export async function touchProjectOpened(projectId: string, userId: string) {
+  try {
+    const db = getDb();
+    await db
+      .update(projects)
+      .set({ lastOpenedAt: sql`now()` })
+      .where(and(eq(projects.id, projectId), eq(projects.userId, userId)));
+  } catch (error) {
+    console.error(
+      `[touch-project] Update failed: ${error instanceof Error ? error.name : "UnknownError"}`,
+    );
+  }
 }

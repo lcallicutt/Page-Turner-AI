@@ -16,8 +16,8 @@ export type DashboardSummary = {
   projectCount: number;
   resourcesCompleted: number;
   access: UserAccess | null;
-  /** Best planning progress across the user's active projects, 0–100. */
-  bestPlanningProgress: number;
+  /** Planning progress of the most recently updated active project, 0–100. */
+  latestPlanningProgress: number;
 };
 
 /**
@@ -40,7 +40,7 @@ export async function getDashboardSummary(
         projectCount: 0,
         resourcesCompleted: 0,
         access: null,
-        bestPlanningProgress: 0,
+        latestPlanningProgress: 0,
       };
     }
 
@@ -64,7 +64,7 @@ export async function getDashboardSummary(
       projectCount: projectRow?.value ?? 0,
       resourcesCompleted: completedRow?.value ?? 0,
       access: access ?? null,
-      bestPlanningProgress: await getBestPlanningProgress(user.id),
+      latestPlanningProgress: await getLatestPlanningProgress(user.id),
     };
   } catch (error) {
     console.error(
@@ -75,10 +75,13 @@ export async function getDashboardSummary(
 }
 
 /**
- * Planning progress for the user's most recently updated active project.
- * Used to show workbook progress on the Resource Vault card.
+ * Planning progress for the user's **most recently updated** active project.
+ *
+ * Named for exactly what it returns: with several projects in flight this is
+ * the one the user touched last, not the furthest along. Callers must label
+ * it accordingly so the number is never mistaken for an aggregate.
  */
-export async function getBestPlanningProgress(userId: string): Promise<number> {
+export async function getLatestPlanningProgress(userId: string): Promise<number> {
   const db = getDb();
 
   const [latest] = await db

@@ -28,13 +28,15 @@ describe("createProjectSchema", () => {
     expect(result.success).toBe(false);
   });
 
-  it("defaults status to planning", () => {
+  it("does not accept a client-supplied status", () => {
     const result = createProjectSchema.safeParse({
       title: "My Book",
       bookType: "memoir",
+      status: "launched",
     });
+    // Lifecycle status is server-owned, so it must not survive parsing.
     expect(result.success).toBe(true);
-    if (result.success) expect(result.data.status).toBe("planning");
+    if (result.success) expect(result.data).not.toHaveProperty("status");
   });
 
   it("bounds the title length", () => {
@@ -113,9 +115,10 @@ describe("writing plan validation", () => {
 });
 
 describe("required-field completion schemas", () => {
-  it("book vision needs its three core answers", () => {
+  it("book vision needs a title and its three core answers", () => {
     expect(
       bookVisionCompleteSchema.safeParse({
+        workingTitle: "My Book",
         whyWriting: "Because",
         readerTransformation: "Change",
       }).success,
@@ -123,11 +126,23 @@ describe("required-field completion schemas", () => {
 
     expect(
       bookVisionCompleteSchema.safeParse({
+        workingTitle: "My Book",
         whyWriting: "Because",
         readerTransformation: "Change",
         primaryProblem: "Problem",
       }).success,
     ).toBe(true);
+  });
+
+  it("book vision rejects a cleared working title", () => {
+    // The form marks the title required, so completion must agree.
+    const result = bookVisionCompleteSchema.safeParse({
+      workingTitle: "   ",
+      whyWriting: "Because",
+      readerTransformation: "Change",
+      primaryProblem: "Problem",
+    });
+    expect(result.success).toBe(false);
   });
 
   it("reader avatar needs challenge, outcome, and experience level", () => {
