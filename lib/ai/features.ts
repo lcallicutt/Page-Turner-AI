@@ -1,6 +1,6 @@
 import "server-only";
 import { and, eq, isNotNull, sql } from "drizzle-orm";
-import { getDb } from "@/lib/db";
+import { getDb, type DbExecutor } from "@/lib/db";
 import {
   outlineChapters,
   outlines,
@@ -112,18 +112,17 @@ export async function generatePositioningForProject(projectId: string, userId: s
     system: prompt.system,
     user: prompt.user,
     schema: positioningOutputSchema,
+    persist: async (output, generationId) => {
+      const db = getDb();
+      const [row] = await db
+        .insert(positioningRecommendations)
+        .values({ projectId, userId, generationId, content: output })
+        .returning();
+      return row;
+    },
   });
 
-  const db = getDb();
-  const [recommendation] = await db
-    .insert(positioningRecommendations)
-    .values({
-      projectId,
-      userId,
-      generationId: result.generationId,
-      content: result.output,
-    })
-    .returning();
+  const recommendation = result.persisted;
 
   await advanceAiStage(loaded.project, "positioning");
   await recordAiActivity(
@@ -143,33 +142,39 @@ export async function acceptPositioning(
 ): Promise<boolean> {
   const db = getDb();
 
-  // Clear any previous acceptance, then stamp the chosen one — both writes
-  // are scoped to the owner. Returning tells us the id really belongs to
-  // this project and user.
-  await db
-    .update(positioningRecommendations)
-    .set({ acceptedAt: null })
-    .where(
-      and(
-        eq(positioningRecommendations.projectId, projectId),
-        eq(positioningRecommendations.userId, userId),
-        isNotNull(positioningRecommendations.acceptedAt),
-      ),
-    );
-
+  // Accepting is one statement, not a clear-then-stamp pair: the chosen row
+  // gets a timestamp and every other row is cleared in the same UPDATE.
+  //
+  // The WHERE deliberately spans *every* recommendation for the project
+  // rather than just the chosen and currently-accepted rows. Concurrent
+  // accepts each read their own snapshot, in which no row is accepted yet,
+  // so a narrower filter would have each statement touch only its own row
+  // and happily leave three "accepted" recommendations behind. Matching all
+  // rows makes Postgres' row locks serialize the statements: the last
+  // writer wins outright and exactly one row ends up accepted.
+  //
+  // Scoped to the owner, so `returning` also proves the id really belongs
+  // to this project and user.
   const updated = await db
     .update(positioningRecommendations)
-    .set({ acceptedAt: new Date() })
+    .set({
+      acceptedAt: sql`case when ${positioningRecommendations.id} = ${recommendationId} then now() else null end`,
+    })
     .where(
       and(
-        eq(positioningRecommendations.id, recommendationId),
         eq(positioningRecommendations.projectId, projectId),
         eq(positioningRecommendations.userId, userId),
       ),
     )
-    .returning({ id: positioningRecommendations.id });
+    .returning({
+      id: positioningRecommendations.id,
+      acceptedAt: positioningRecommendations.acceptedAt,
+    });
 
-  if (updated.length === 0) return false;
+  const accepted = updated.some(
+    (row) => row.id === recommendationId && row.acceptedAt !== null,
+  );
+  if (!accepted) return false;
 
   await syncProjectProgress(projectId, userId);
   await recordAiActivity(
@@ -214,24 +219,32 @@ export async function generateTitlesForProject(projectId: string, userId: string
     system: prompt.system,
     user: prompt.user,
     schema: titlesOutputSchema,
+    persist: async (output, generationId) => {
+      if (output.options.length === 0) {
+        throw new AiError("invalid-output", "Title generation returned no options", {
+          retryable: true,
+        });
+      }
+      const db = getDb();
+      return db
+        .insert(titleOptions)
+        .values(
+          output.options.map((option, index) => ({
+            projectId,
+            userId,
+            generationId,
+            title: option.title,
+            subtitle: option.subtitle || null,
+            style: option.style,
+            rationale: option.rationale || null,
+            sortOrder: index,
+          })),
+        )
+        .returning();
+    },
   });
 
-  const db = getDb();
-  const options = await db
-    .insert(titleOptions)
-    .values(
-      result.output.options.map((option, index) => ({
-        projectId,
-        userId,
-        generationId: result.generationId,
-        title: option.title,
-        subtitle: option.subtitle || null,
-        style: option.style,
-        rationale: option.rationale || null,
-        sortOrder: index,
-      })),
-    )
-    .returning();
+  const options = result.persisted;
 
   await advanceAiStage(loaded.project, "titles");
   await recordAiActivity(
@@ -355,10 +368,11 @@ export async function createOutlineVersion(
   projectId: string,
   userId: string,
   draft: OutlineDraft,
+  executor?: DbExecutor,
 ): Promise<{ outlineId: string; version: number }> {
-  const db = getDb();
-
-  return db.transaction(async (tx) => {
+  // When the caller already holds a transaction, join it rather than
+  // opening a second one that could interleave with the caller's writes.
+  const run = async (tx: DbExecutor): Promise<{ outlineId: string; version: number }> => {
     const [{ nextVersion }] = await tx
       .select({
         nextVersion: sql<number>`coalesce(max(${outlines.version}), 0) + 1`.mapWith(Number),
@@ -412,7 +426,10 @@ export async function createOutlineVersion(
     }
 
     return { outlineId: created.id, version: nextVersion };
-  });
+  };
+
+  if (executor) return run(executor);
+  return getDb().transaction(run);
 }
 
 /**
@@ -427,9 +444,9 @@ export async function replaceOutlineContent(
   projectId: string,
   userId: string,
   draft: Omit<OutlineDraft, "source" | "generationId" | "restoredFromVersion">,
+  executor?: DbExecutor,
 ): Promise<void> {
-  const db = getDb();
-  await db.transaction(async (tx) => {
+  const run = async (tx: DbExecutor): Promise<void> => {
     await tx
       .update(outlines)
       .set({
@@ -444,6 +461,11 @@ export async function replaceOutlineContent(
           eq(outlines.id, outlineId),
           eq(outlines.projectId, projectId),
           eq(outlines.userId, userId),
+          // Belt and braces: an in-place rewrite may only ever touch a
+          // current, hand-edited working copy — never a generated or
+          // restored snapshot that history points at.
+          eq(outlines.isCurrent, true),
+          eq(outlines.source, "edited"),
         ),
       );
 
@@ -468,7 +490,10 @@ export async function replaceOutlineContent(
         })),
       );
     }
-  });
+  };
+
+  if (executor) return run(executor);
+  await getDb().transaction(run);
 }
 
 function outputChapterToDraft(chapter: OutlineChapterOutput): OutlineChapterDraft {
@@ -524,19 +549,17 @@ export async function generateOutlineForProject(projectId: string, userId: strin
     system: prompt.system,
     user: prompt.user,
     schema: outlineOutputSchema,
+    persist: async (output, generationId) => {
+      if (output.chapters.length === 0) {
+        throw new AiError("invalid-output", "Outline came back without chapters", {
+          retryable: true,
+        });
+      }
+      return createOutlineVersion(projectId, userId, outputToDraft(output, generationId));
+    },
   });
 
-  if (result.output.chapters.length === 0) {
-    throw new AiError("invalid-output", "Outline came back without chapters", {
-      retryable: true,
-    });
-  }
-
-  const { version } = await createOutlineVersion(
-    projectId,
-    userId,
-    outputToDraft(result.output, result.generationId),
-  );
+  const { version } = result.persisted;
 
   await markOutlineDrafted(projectId, userId);
   await advanceAiStage(loaded.project, "outline");
@@ -603,23 +626,26 @@ export async function regenerateOutlineChapter(
     system: prompt.system,
     user: prompt.user,
     schema: outlineChapterRegenOutputSchema,
+    persist: async (output, generationId) => {
+      const chapters = current.chapters.map((chapter, index) =>
+        index === chapterIndex
+          ? outputChapterToDraft(output.chapter)
+          : storedChapterToDraft(chapter),
+      );
+
+      return createOutlineVersion(projectId, userId, {
+        source: "generated",
+        generationId,
+        introductionSummary: current.outline.introductionSummary,
+        introductionHook: current.outline.introductionHook,
+        conclusionSummary: current.outline.conclusionSummary,
+        conclusionCallToAction: current.outline.conclusionCallToAction,
+        chapters,
+      });
+    },
   });
 
-  const chapters = current.chapters.map((chapter, index) =>
-    index === chapterIndex
-      ? outputChapterToDraft(result.output.chapter)
-      : storedChapterToDraft(chapter),
-  );
-
-  const { version } = await createOutlineVersion(projectId, userId, {
-    source: "generated",
-    generationId: result.generationId,
-    introductionSummary: current.outline.introductionSummary,
-    introductionHook: current.outline.introductionHook,
-    conclusionSummary: current.outline.conclusionSummary,
-    conclusionCallToAction: current.outline.conclusionCallToAction,
-    chapters,
-  });
+  const { version } = result.persisted;
 
   await markOutlineDrafted(projectId, userId);
   await syncProjectProgress(projectId, userId);

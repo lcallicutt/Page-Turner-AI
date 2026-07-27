@@ -59,6 +59,9 @@ default suite makes no real Anthropic API calls):
   its generated SQL (proxy driver).
 - `ai-progress.test.ts` — AI progress points, the ≈45% approved-outline
   landmark, and caps.
+- `db-driver.test.ts` — asserts the configured database client can open
+  interactive transactions. This exists because the HTTP driver silently
+  could not, and nothing else in the suite noticed (see below).
 
 Test data comes from `tests/unit/factories.ts` — synthetic fixtures only, no
 production accounts.
@@ -78,7 +81,9 @@ no database.
 `ai.integration.test.ts` additionally proves the Phase 3 invariants on real
 PostgreSQL: the duplicate-pending unique index, an 8-way concurrency race
 that admits exactly the monthly limit, append-only outline versioning with
-the `is_current` flag, and cross-user isolation of every AI table.
+the `is_current` flag, three racing positioning accepts leaving exactly one
+accepted, the refusal to rewrite a version history points at, reaping an
+abandoned generation, and cross-user isolation of every AI table.
 
 Point it at a disposable database with the migrations already applied:
 
@@ -89,6 +94,22 @@ TEST_DATABASE_URL="postgresql://...pageturner_test" npm run test
 ```
 
 The suite creates its own users and cleans up after itself.
+
+### A gap worth remembering
+
+The integration suite connects with `node-postgres`, while production uses
+Neon's driver. That difference once hid a production-breaking bug: the app
+was configured with Neon's **HTTP** driver, which rejects every
+transaction, so project creation, chapter-plan saves, planning completion,
+and outline versioning all failed in production while the tests — running
+on a driver that _does_ support transactions — passed. `db-driver.test.ts`
+now pins the property that mattered.
+
+Concurrency invariants are only meaningful against a real database. The
+racing-accepts test above caught a first attempt at that fix which looked
+correct but wasn't: each concurrent statement read its own snapshot, in
+which no row was accepted yet, so a narrowly-filtered UPDATE left three
+rows accepted. Prefer proving these here over reasoning about them.
 
 Vitest runs with jsdom and Testing Library; the `server-only` package is
 aliased to a no-op so server modules can be imported in tests

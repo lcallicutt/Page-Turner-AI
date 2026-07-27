@@ -9,9 +9,15 @@ has a predictable cost ceiling.
   outline, or a single-chapter regeneration — consumes **one** slot.
 - The allowance is **per calendar month (UTC)**; it resets on the first of
   the month. Unused slots do not roll over.
-- Failed generations (provider errors, timeouts) **release** their slot —
-  authors are only charged for generations that produced something.
+- Failed generations **release** their slot — authors are only charged for
+  generations that produced something. "Failed" covers more than provider
+  errors: an output that fails validation (an outline with no chapters) or
+  cannot be persisted also refunds the slot, because the gateway validates
+  and writes before marking the request succeeded.
 - Denied requests (limit reached, duplicate in flight) never consume a slot.
+- A generation abandoned by a crashed process is reaped on the project's
+  next attempt, and its orphaned slot is credited back to the month it was
+  originally taken in.
 
 ## Limit resolution
 
@@ -51,6 +57,11 @@ Independent of the monthly limit, at most one generation of a given kind
 may be in flight per project, enforced by a partial unique index on
 `ai_generations (project_id, kind) WHERE status = 'pending'`. A duplicate
 submission gets a 409 and consumes nothing.
+
+Because that lock lives in the database, a process that dies mid-generation
+would otherwise hold it forever. The gateway therefore reaps rows still
+`pending` after a full request timeout plus a margin before inserting a new
+one — long enough that a genuinely in-flight generation is never cut short.
 
 ## Where users see it
 

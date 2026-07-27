@@ -1,8 +1,9 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { drizzle } from "drizzle-orm/node-postgres";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, isNotNull } from "drizzle-orm";
 import { Pool } from "pg";
 import * as schema from "@/db/schema";
+import { outlineOutputSchema } from "@/lib/ai/schemas/outline";
 
 /**
  * Phase 3 integration tests against a real PostgreSQL database: the
@@ -23,7 +24,9 @@ vi.mock("@/lib/db", () => ({
 }));
 
 const { findCurrentOutline, listProjectGenerations } = await import("@/lib/db/ai");
-const { createOutlineVersion } = await import("@/lib/ai/features");
+const { acceptPositioning, createOutlineVersion, replaceOutlineContent } =
+  await import("@/lib/ai/features");
+const { runStructuredGeneration } = await import("@/lib/ai/generation-service");
 const { reserveUsageSlot, releaseUsageSlot, getUsageSummary } =
   await import("@/lib/ai/usage-service");
 
@@ -166,6 +169,136 @@ describeIfDb("Phase 3 AI tables against a real database", () => {
       .from(schema.outlines)
       .where(and(eq(schema.outlines.projectId, projectId), eq(schema.outlines.version, 1)));
     expect(old.isCurrent).toBe(false);
+  });
+
+  it("accepts exactly one positioning recommendation under concurrency", async () => {
+    if (!db) return;
+    const [a, b, c] = await db
+      .insert(schema.positioningRecommendations)
+      .values(
+        ["A", "B", "C"].map((label) => ({
+          projectId,
+          userId: ownerId,
+          content: {
+            positioningStatement: label,
+            refinedAngle: label,
+            marketGap: label,
+            audienceInsight: label,
+            uniqueSellingPoints: [label],
+            suggestedPromise: label,
+            risksToAvoid: [label],
+          },
+        })),
+      )
+      .returning({ id: schema.positioningRecommendations.id });
+
+    // Three accepts racing: the single-statement CASE update means the last
+    // writer wins outright rather than leaving several rows accepted.
+    await Promise.all([
+      acceptPositioning(projectId, ownerId, a.id),
+      acceptPositioning(projectId, ownerId, b.id),
+      acceptPositioning(projectId, ownerId, c.id),
+    ]);
+
+    const accepted = await db
+      .select({ id: schema.positioningRecommendations.id })
+      .from(schema.positioningRecommendations)
+      .where(
+        and(
+          eq(schema.positioningRecommendations.projectId, projectId),
+          isNotNull(schema.positioningRecommendations.acceptedAt),
+        ),
+      );
+    expect(accepted).toHaveLength(1);
+  });
+
+  it("refuses to rewrite a version history points at", async () => {
+    if (!db) return;
+    // A generated version is a restore point; only an "edited" working copy
+    // may ever be rewritten in place.
+    const generated = await createOutlineVersion(projectId, ownerId, {
+      source: "generated",
+      introductionSummary: "Original intro",
+      introductionHook: null,
+      conclusionSummary: null,
+      conclusionCallToAction: null,
+      chapters: [
+        {
+          title: "Original chapter",
+          summary: null,
+          keyPoints: null,
+          readerOutcome: null,
+          estimatedWordCount: null,
+          sections: null,
+        },
+      ],
+    });
+
+    await replaceOutlineContent(generated.outlineId, projectId, ownerId, {
+      introductionSummary: "Overwritten",
+      introductionHook: null,
+      conclusionSummary: null,
+      conclusionCallToAction: null,
+      chapters: [
+        {
+          title: "Overwritten chapter",
+          summary: null,
+          keyPoints: null,
+          readerOutcome: null,
+          estimatedWordCount: null,
+          sections: null,
+        },
+      ],
+    });
+
+    const [row] = await db
+      .select({ introductionSummary: schema.outlines.introductionSummary })
+      .from(schema.outlines)
+      .where(eq(schema.outlines.id, generated.outlineId));
+    expect(row.introductionSummary).toBe("Original intro");
+  });
+
+  it("reaps an abandoned pending generation instead of blocking forever", async () => {
+    if (!db) return;
+    // Give this user room; an earlier test deliberately exhausts the limit.
+    await db
+      .update(schema.userAccess)
+      .set({ aiMonthlyLimit: 100 })
+      .where(eq(schema.userAccess.userId, ownerId));
+
+    // A generation whose process died: pending, and far older than the
+    // staleness window. Without reaping, its partial unique index entry
+    // would 409 every future outline generation for this project.
+    const abandoned = await db
+      .insert(schema.aiGenerations)
+      .values({
+        userId: ownerId,
+        projectId,
+        kind: "outline",
+        promptVersion: "outline-v1",
+        status: "pending",
+        createdAt: new Date(Date.now() - 60 * 60 * 1000),
+      })
+      .returning({ id: schema.aiGenerations.id });
+
+    await expect(
+      runStructuredGeneration({
+        userId: ownerId,
+        projectId,
+        kind: "outline",
+        promptVersion: "outline-v1",
+        system: "system",
+        user: "user",
+        schema: outlineOutputSchema,
+        persist: async () => ({ ok: true }),
+      }),
+    ).resolves.toMatchObject({ persisted: { ok: true } });
+
+    const [reaped] = await db
+      .select({ status: schema.aiGenerations.status })
+      .from(schema.aiGenerations)
+      .where(eq(schema.aiGenerations.id, abandoned[0].id));
+    expect(reaped.status).toBe("failed");
   });
 
   it("hides every AI row from another user", async () => {

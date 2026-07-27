@@ -45,6 +45,11 @@ touches nothing above the provider layer.
 
 `runStructuredGeneration` is the only path to a provider. In order:
 
+0. **Reap** — any generation of this kind left `pending` by a crashed
+   process, older than a full request timeout plus a margin, is marked
+   failed and its usage slot returned (credited to the month it was taken
+   in). Without this the duplicate lock below becomes permanent: the
+   project would answer 409 forever with no in-app way to recover.
 1. **Audit row** — inserts a `pending` row into `ai_generations`. A partial
    unique index (`project_id, kind` where `status = 'pending'`) makes the
    insert double as a duplicate-submission lock: a second click while a
@@ -53,9 +58,14 @@ touches nothing above the provider layer.
    guarded atomic increment; concurrent requests can never exceed the
    monthly limit.
 3. **Provider call** — with the request's Zod schema.
-4. **Finalize** — success records model and token counts; failure records
-   our internal error code (never a raw provider message) and releases the
-   usage slot so failed generations don't consume the allowance.
+4. **Persist** — the caller's `persist` step validates the output and writes
+   the rows the author asked for. This runs _inside_ the gateway on
+   purpose: a result that turns out to be unusable (an outline with no
+   chapters, a write that fails) must not leave the audit row reading
+   "succeeded" while the author is charged for output they never received.
+5. **Finalize** — success records model and token counts; any failure after
+   the reservation records our internal error code (never a raw provider
+   message) and releases the usage slot.
 
 ## Error taxonomy
 
@@ -93,6 +103,24 @@ Outlines are stored as versions (`outlines` + `outline_chapters`):
 - **Approval** stamps `outline_status = approved` on the project; editing
   or restoring afterwards moves it back to `draft` because approval always
   refers to a specific outline state.
+
+### Concurrency
+
+Saving is optimistic-concurrency controlled. The editor sends the id of the
+version it was rendered from, and the whole read-decide-write runs in one
+transaction that locks the project row first. That closes two races:
+
+- A late autosave from an editor that has since been replaced — the author
+  hit "generate new outline", or restored a version — carries a stale
+  outline id and is discarded rather than overwriting the new content. The
+  client is told the save was superseded, stops autosaving, and reloads.
+- An approval landing in another tab can no longer slip between reading
+  `outline_status` and writing, which would have rewritten the approved
+  snapshot in place.
+
+As defence in depth, the in-place rewrite itself only matches a row that is
+still `is_current` and still `source = 'edited'`, so a generated or restored
+version that history points at can never be mutated.
 
 ## What is stored where
 

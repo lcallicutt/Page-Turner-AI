@@ -81,6 +81,13 @@ const outlineChapterEditSchema = z.object({
 /** Full outline edit payload — saving writes a new version. */
 export const saveOutlineSchema = z.object({
   projectId: projectIdSchema,
+  /**
+   * The outline version the editor was rendered from. The server refuses to
+   * write when this is no longer the current version, so a late autosave
+   * from a replaced editor cannot overwrite a freshly generated or restored
+   * outline.
+   */
+  outlineId: z.uuid("That outline could not be found."),
   introductionSummary: z.string().trim().max(AI_LIMITS.introConclusion).optional(),
   introductionHook: z.string().trim().max(AI_LIMITS.introConclusion).optional(),
   conclusionSummary: z.string().trim().max(AI_LIMITS.introConclusion).optional(),

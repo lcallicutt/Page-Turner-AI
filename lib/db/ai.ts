@@ -1,6 +1,6 @@
 import "server-only";
 import { and, asc, desc, eq, isNotNull } from "drizzle-orm";
-import { getDb } from "@/lib/db";
+import { getDb, type DbExecutor } from "@/lib/db";
 import {
   aiGenerations,
   outlineChapters,
@@ -77,12 +77,19 @@ export async function listTitleOptions(
     .orderBy(desc(titleOptions.createdAt), asc(titleOptions.sortOrder));
 }
 
-/** The current outline version with its chapters, or null before one exists. */
+/**
+ * The current outline version with its chapters, or null before one exists.
+ *
+ * Accepts an executor so a caller holding a transaction (the outline save
+ * path, which locks the project row first) reads the same snapshot it is
+ * about to write against.
+ */
 export async function findCurrentOutline(
   projectId: string,
   userId: string,
+  executor?: DbExecutor,
 ): Promise<OutlineWithChapters | null> {
-  const db = getDb();
+  const db = executor ?? getDb();
   const [outline] = await db
     .select()
     .from(outlines)

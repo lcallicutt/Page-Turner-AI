@@ -122,6 +122,7 @@ export default async function OutlinePage({
           <OutlineEditor
             key={current.outline.id}
             projectId={projectId}
+            outlineId={current.outline.id}
             initial={initial!}
             canRegenerate={usage.remaining > 0}
           />

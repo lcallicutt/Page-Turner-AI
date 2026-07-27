@@ -1,6 +1,29 @@
 # Database
 
-Neon PostgreSQL accessed through Drizzle ORM (`drizzle-orm/neon-http`).
+Neon PostgreSQL accessed through Drizzle ORM (`drizzle-orm/neon-serverless`).
+
+## Driver: WebSocket, not HTTP
+
+`lib/db/index.ts` connects with Neon's **`Pool`** over a WebSocket, and this
+is deliberate. Several flows wrap multiple statements in a transaction —
+project creation, duplication, chapter-plan replacement, planning
+completion, and outline versioning — and Neon's **HTTP** driver cannot open
+one: `drizzle-orm/neon-http` throws `"No transactions support in neon-http
+driver"` the moment `db.transaction` is called, so every one of those flows
+fails at runtime.
+
+Two consequences worth knowing:
+
+- `DATABASE_URL` should point at Neon's **pooled** endpoint, so connection
+  fan-out is owned by Neon's pooler rather than by each serverless
+  instance. The client keeps a small pool (`max: 5`) per instance.
+- The WebSocket constructor is supplied explicitly (`ws`), because
+  `@neondatabase/serverless` has no fallback to a platform global and
+  silently declines to connect when it is unset. That keeps correctness
+  independent of the deployed Node version.
+
+`tests/unit/db-driver.test.ts` guards this: it fails if the client is ever
+switched back to a session that cannot transact.
 
 ## Setup
 
@@ -224,8 +247,18 @@ This has been verified end to end against a real PostgreSQL 16 database seeded
 with Phase 1 rows.
 
 Phase 3's migrations (`0002` — AI tables and project columns, `0003` —
-activity enum values) were likewise verified against a real PostgreSQL 16
-database, including the duplicate-pending unique index behaviour.
+activity enum values, `0004` — `archived_at` backfill) were likewise
+verified against a real PostgreSQL 16 database, including the
+duplicate-pending unique index behaviour.
+
+`0004` is data-only and exists because of the never-edit-an-applied-migration
+rule: making `archived_at` the source of truth for archiving left projects
+archived under the old rules with `status = 'archived'` and a NULL
+`archived_at`. Backfilling them from inside `0001` would have been a no-op
+on every database that had already run `0001` — precisely the databases
+holding those rows — so the backfill is its own migration. Verified both
+ways: on a fresh chain, and on a database seeded with a legacy archived row
+that had already applied the original `0001`.
 
 ## Deliberately deferred
 

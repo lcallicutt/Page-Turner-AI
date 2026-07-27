@@ -103,6 +103,12 @@ export async function selectTitleAction(
 export type OutlineSaveResult = {
   version: number;
   savedAt: string;
+  /**
+   * True when the edit was discarded because the outline had already moved
+   * on (regenerated, restored, or edited elsewhere). The client treats this
+   * as "nothing left to save" and reloads rather than retrying.
+   */
+  stale?: boolean;
 };
 
 /**
@@ -114,6 +120,14 @@ export type OutlineSaveResult = {
  * so restore points stay trustworthy while autosave doesn't mint a version
  * per keystroke burst. Editing an approved outline moves it back to draft —
  * approval always refers to a specific outline state.
+ *
+ * Concurrency: the whole read-decide-write runs in one transaction that
+ * locks the project row first. That closes two races. A late autosave from
+ * an editor that has since been replaced (the user hit "generate new
+ * outline", or restored a version) carries a stale `outlineId` and is
+ * discarded instead of clobbering the new content. And an approval landing
+ * in another tab can no longer slip between reading `outlineStatus` and
+ * writing, which would have rewritten the approved snapshot in place.
  */
 export async function saveOutlineAction(
   input: unknown,
@@ -127,14 +141,6 @@ export async function saveOutlineAction(
   const { projectId } = parsed.data;
 
   try {
-    const project = await findOwnedProject(projectId, userId);
-    if (!project) return failure(NOT_FOUND_ERROR);
-
-    const current = await findCurrentOutline(projectId, userId);
-    if (!current) {
-      return failure("Generate an outline before editing it.");
-    }
-
     const chapters: OutlineChapterDraft[] = parsed.data.chapters.map((chapter) => ({
       title: chapter.title,
       summary: chapter.summary?.trim() ? chapter.summary : null,
@@ -155,29 +161,70 @@ export async function saveOutlineAction(
       chapters,
     };
 
-    let version: number;
-    const isWorkingCopy =
-      current.outline.source === "edited" && project.outlineStatus !== "approved";
-    if (isWorkingCopy) {
-      await replaceOutlineContent(current.outline.id, projectId, userId, content);
-      version = current.outline.version;
-    } else {
-      ({ version } = await createOutlineVersion(projectId, userId, {
-        source: "edited",
-        ...content,
-      }));
-    }
-
     const db = getDb();
-    await db
-      .update(projects)
-      .set({ outlineStatus: "draft", outlineApprovedAt: null, updatedAt: new Date() })
-      .where(and(eq(projects.id, projectId), eq(projects.userId, userId)));
+    const outcome = await db.transaction(async (tx) => {
+      // Locking the project row serializes this against approval and
+      // against any other save for the same project.
+      const [project] = await tx
+        .select()
+        .from(projects)
+        .where(and(eq(projects.id, projectId), eq(projects.userId, userId)))
+        .limit(1)
+        .for("update");
+      if (!project) return { kind: "not-found" as const };
+
+      const current = await findCurrentOutline(projectId, userId, tx);
+      if (!current) return { kind: "no-outline" as const };
+
+      // The editor is showing a version that is no longer current, so its
+      // content is older than what is stored. Dropping it is the whole
+      // point: a queued autosave must never undo a regeneration.
+      if (current.outline.id !== parsed.data.outlineId) {
+        return { kind: "stale" as const, version: current.outline.version };
+      }
+
+      let version: number;
+      const isWorkingCopy =
+        current.outline.source === "edited" && project.outlineStatus !== "approved";
+      if (isWorkingCopy) {
+        await replaceOutlineContent(current.outline.id, projectId, userId, content, tx);
+        version = current.outline.version;
+      } else {
+        ({ version } = await createOutlineVersion(
+          projectId,
+          userId,
+          { source: "edited", ...content },
+          tx,
+        ));
+      }
+
+      await tx
+        .update(projects)
+        .set({ outlineStatus: "draft", outlineApprovedAt: null, updatedAt: new Date() })
+        .where(and(eq(projects.id, projectId), eq(projects.userId, userId)));
+
+      return { kind: "saved" as const, version };
+    });
+
+    if (outcome.kind === "not-found") return failure(NOT_FOUND_ERROR);
+    if (outcome.kind === "no-outline") {
+      return failure("Generate an outline before editing it.");
+    }
+    if (outcome.kind === "stale") {
+      // Reported as a successful no-op so the editor stops retrying and
+      // reloads the authoritative content instead of showing a save error.
+      revalidatePath(`/dashboard/projects/${projectId}/outline`);
+      return success({
+        version: outcome.version,
+        savedAt: new Date().toISOString(),
+        stale: true,
+      });
+    }
 
     await syncProjectProgress(projectId, userId);
 
     revalidatePath(`/dashboard/projects/${projectId}/outline`);
-    return success({ version, savedAt: new Date().toISOString() });
+    return success({ version: outcome.version, savedAt: new Date().toISOString() });
   } catch (error) {
     logSafely("save-outline", error);
     return failure("We couldn't save your outline. Check your connection and try again.");

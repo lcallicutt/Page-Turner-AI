@@ -101,8 +101,12 @@ lists variable _names_ only — never values.
 ### Database access
 
 `lib/db/index.ts` creates the Drizzle client lazily over Neon's serverless
-HTTP driver (works in Node and edge runtimes). All query helpers scope reads
-and writes by the authenticated user's id resolved server-side.
+**WebSocket** driver (`Pool`), which is required because several flows need
+real transactions — Neon's HTTP driver rejects them outright. See
+docs/database.md. All query helpers scope reads and writes by the
+authenticated user's id resolved server-side, and helpers that participate
+in a caller's transaction accept a `DbExecutor` so the reads and writes
+share one snapshot.
 
 ### Mutations: server actions
 

@@ -50,9 +50,10 @@ type EditorValues = {
 let keyCounter = 0;
 const nextKey = () => `chapter-${++keyCounter}`;
 
-function toPayload(projectId: string, values: EditorValues) {
+function toPayload(projectId: string, outlineId: string, values: EditorValues) {
   return {
     projectId,
+    outlineId,
     introductionSummary: values.introductionSummary,
     introductionHook: values.introductionHook,
     conclusionSummary: values.conclusionSummary,
@@ -85,10 +86,13 @@ function toPayload(projectId: string, values: EditorValues) {
  */
 export function OutlineEditor({
   projectId,
+  outlineId,
   initial,
   canRegenerate,
 }: {
   projectId: string;
+  /** The outline version this editor was rendered from. */
+  outlineId: string;
   initial: OutlineEditorInitial;
   canRegenerate: boolean;
 }) {
@@ -105,12 +109,20 @@ export function OutlineEditor({
     values.chapters.length > 0 &&
     values.chapters.every((chapter) => chapter.title.trim().length > 0);
 
+  // Once the server reports this editor's version has been superseded,
+  // autosaving stops: anything it sent would be older than what is stored.
+  const [isStale, setIsStale] = React.useState(false);
+
   const { status, saveNow } = useAutosave({
     values,
-    enabled: isValid,
+    enabled: isValid && !isStale,
     debounceMs: 2000,
     onSave: async (current) => {
-      const result = await saveOutlineAction(toPayload(projectId, current));
+      const result = await saveOutlineAction(toPayload(projectId, outlineId, current));
+      if (result.ok && result.data.stale) {
+        setIsStale(true);
+        router.refresh();
+      }
       return result.ok;
     },
   });
@@ -204,6 +216,12 @@ export function OutlineEditor({
           </p>
         )}
       </div>
+      {isStale && (
+        <p role="status" className="text-muted-foreground text-sm">
+          This outline was updated elsewhere, so your unsaved edits here were not applied.
+          Reloading the current version…
+        </p>
+      )}
       {regenError && (
         <p role="alert" className="text-destructive text-sm">
           {regenError}

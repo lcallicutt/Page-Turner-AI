@@ -58,7 +58,13 @@ codebase is built on (see `docs/architecture.md`).
 - **Never edit an applied migration.** Schema changes go through
   `db/schema/*` followed by a newly generated migration in `db/migrations/`.
   Flag hand-edits to existing migration SQL, or schema changes with no
-  accompanying new migration.
+  accompanying new migration. This includes data backfills: a backfill added
+  to an already-applied migration never runs on the databases that need it,
+  so it belongs in a new migration.
+- **Transactions require the WebSocket driver.** `lib/db/index.ts` must keep
+  using `drizzle-orm/neon-serverless` + `Pool`. Flag any switch to
+  `drizzle-orm/neon-http`, which throws on `db.transaction`, and flag new
+  multi-statement writes that should be transactional but are not.
 - Preserve constraints: unique `clerk_user_id`; one `user_access` row per
   user; unique (`user_id`, `resource_key`) on `resource_progress`; FK cascade
   deletes. Flag changes that drop these without justification.

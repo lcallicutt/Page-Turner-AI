@@ -1,12 +1,13 @@
 import "server-only";
-import { and, eq } from "drizzle-orm";
+import { and, eq, lt } from "drizzle-orm";
 import type { z } from "zod";
 import { getDb } from "@/lib/db";
 import { aiGenerations } from "@/db/schema";
+import { getAiEnv } from "@/lib/env";
 import { AiError } from "./errors";
 import { getAiProvider } from "./provider";
 import type { GenerationKind, StructuredGenerationResult } from "./types";
-import { releaseUsageSlot, reserveUsageSlot } from "./usage-service";
+import { currentPeriodStart, releaseUsageSlot, reserveUsageSlot } from "./usage-service";
 
 /**
  * The single gateway every AI generation goes through. Responsibilities:
@@ -15,15 +16,22 @@ import { releaseUsageSlot, reserveUsageSlot } from "./usage-service";
  *    a second in-flight generation of the same kind for the project
  * 2. reserve a monthly usage slot (atomic, guarded)
  * 3. call the configured provider
- * 4. finalize the audit row (tokens on success, our error code on failure)
- *    and release the usage slot when the provider failed
+ * 4. hand the output to the caller's `persist` step, which validates it and
+ *    writes the rows the author actually asked for
+ * 5. finalize the audit row (tokens on success, our error code on failure),
+ *    releasing the usage slot whenever anything after the reservation failed
+ *
+ * Step 4 lives *inside* the gateway on purpose. A generation that produced
+ * an unusable result (no chapters, a failed write) must not leave the audit
+ * row reading "succeeded" while the author is charged a slot for output
+ * they never received.
  *
  * Callers are trusted to have verified project ownership already — every
  * caller resolves the project via findOwnedProject before building a
  * prompt, because prompts are assembled from owned data.
  */
 
-export interface RunGenerationParams<Schema extends z.ZodType> {
+export interface RunGenerationParams<Schema extends z.ZodType, Persisted> {
   userId: string;
   projectId: string;
   kind: GenerationKind;
@@ -32,10 +40,18 @@ export interface RunGenerationParams<Schema extends z.ZodType> {
   user: string;
   schema: Schema;
   maxTokens?: number;
+  /**
+   * Validate the provider's output and persist it. Runs before the audit
+   * row is marked succeeded, so throwing here releases the usage slot and
+   * records the failure instead of charging for a discarded result.
+   */
+  persist: (output: z.infer<Schema>, generationId: string) => Promise<Persisted>;
 }
 
-export interface RunGenerationOutcome<T> extends StructuredGenerationResult<T> {
+export interface RunGenerationOutcome<T, Persisted> extends StructuredGenerationResult<T> {
   generationId: string;
+  /** Whatever the `persist` step returned. */
+  persisted: Persisted;
 }
 
 /**
@@ -59,11 +75,65 @@ function isUniqueViolation(error: unknown): boolean {
   return false;
 }
 
-export async function runStructuredGeneration<Schema extends z.ZodType>(
-  params: RunGenerationParams<Schema>,
-): Promise<RunGenerationOutcome<z.infer<Schema>>> {
+/**
+ * Fail generations that were left `pending` by a process that died before
+ * finalizing them.
+ *
+ * Without this, the partial unique index that suppresses duplicate requests
+ * becomes a permanent lock: every later attempt at that kind for the
+ * project answers 409 with no way for the author to recover. A row is only
+ * considered abandoned once it is older than a full request timeout plus a
+ * generous margin, so a genuinely in-flight generation is never reaped.
+ * The usage slot it reserved is returned too — the period is derived from
+ * when the row was created, so a reap in a later month credits the right
+ * one.
+ */
+async function reapAbandonedGenerations(
+  userId: string,
+  projectId: string,
+  kind: GenerationKind,
+): Promise<void> {
+  const staleAfterMs = getAiEnv().AI_REQUEST_TIMEOUT_MS + 60_000;
+  const cutoff = new Date(Date.now() - staleAfterMs);
+
+  try {
+    const db = getDb();
+    const reaped = await db
+      .update(aiGenerations)
+      .set({ status: "failed", errorCode: "timeout", completedAt: new Date() })
+      .where(
+        and(
+          eq(aiGenerations.userId, userId),
+          eq(aiGenerations.projectId, projectId),
+          eq(aiGenerations.kind, kind),
+          eq(aiGenerations.status, "pending"),
+          lt(aiGenerations.createdAt, cutoff),
+        ),
+      )
+      .returning({ createdAt: aiGenerations.createdAt });
+
+    for (const row of reaped) {
+      await releaseUsageSlot(userId, currentPeriodStart(row.createdAt));
+    }
+  } catch (error) {
+    // Best effort: a failed reap must not block a legitimate request.
+    console.error(
+      `[ai-generation] Reaping abandoned generations failed: ${
+        error instanceof Error ? error.name : "UnknownError"
+      }`,
+    );
+  }
+}
+
+export async function runStructuredGeneration<Schema extends z.ZodType, Persisted>(
+  params: RunGenerationParams<Schema, Persisted>,
+): Promise<RunGenerationOutcome<z.infer<Schema>, Persisted>> {
   const db = getDb();
   const provider = getAiProvider();
+
+  // 0. Clear any generation abandoned by a crashed process, so a stuck
+  //    lock cannot 409 this project forever.
+  await reapAbandonedGenerations(params.userId, params.projectId, params.kind);
 
   // 1. Audit row first: doubles as the duplicate-submission lock.
   let generationId: string;
@@ -96,7 +166,7 @@ export async function runStructuredGeneration<Schema extends z.ZodType>(
     throw error;
   }
 
-  // 3–4. Provider call, then finalize either way.
+  // 3–5. Provider call, persistence, then finalize either way.
   try {
     const result = await provider.generateStructured({
       kind: params.kind,
@@ -106,6 +176,10 @@ export async function runStructuredGeneration<Schema extends z.ZodType>(
       schema: params.schema,
       maxTokens: params.maxTokens,
     });
+
+    // Validation and writes happen before the row is marked succeeded, so a
+    // result the author cannot use is never billed as one they can.
+    const persisted = await params.persist(result.output, generationId);
 
     await db
       .update(aiGenerations)
@@ -118,7 +192,7 @@ export async function runStructuredGeneration<Schema extends z.ZodType>(
       })
       .where(and(eq(aiGenerations.id, generationId), eq(aiGenerations.userId, params.userId)));
 
-    return { ...result, generationId };
+    return { ...result, generationId, persisted };
   } catch (error) {
     await releaseUsageSlot(params.userId, periodStart);
     await finalizeFailure(generationId, params.userId, error);
