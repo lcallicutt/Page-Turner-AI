@@ -12,7 +12,7 @@ import {
   type OutlineChapter,
   type Project,
 } from "@/db/schema";
-import { findCurrentOutline } from "@/lib/db/ai";
+import { findCurrentOutline, findOutlineVersion } from "@/lib/db/ai";
 import { findOwnedProjectWithPlan, type ProjectWithPlan } from "@/lib/db/projects";
 import { syncProjectProgress } from "@/lib/db/progress";
 import { AiError } from "./errors";
@@ -447,7 +447,7 @@ export async function replaceOutlineContent(
   executor?: DbExecutor,
 ): Promise<void> {
   const run = async (tx: DbExecutor): Promise<void> => {
-    await tx
+    const updated = await tx
       .update(outlines)
       .set({
         introductionSummary: draft.introductionSummary,
@@ -461,13 +461,21 @@ export async function replaceOutlineContent(
           eq(outlines.id, outlineId),
           eq(outlines.projectId, projectId),
           eq(outlines.userId, userId),
-          // Belt and braces: an in-place rewrite may only ever touch a
-          // current, hand-edited working copy — never a generated or
-          // restored snapshot that history points at.
+          // An in-place rewrite may only ever touch a current, hand-edited
+          // working copy — never a generated or restored snapshot that
+          // history points at.
           eq(outlines.isCurrent, true),
           eq(outlines.source, "edited"),
         ),
-      );
+      )
+      .returning({ id: outlines.id });
+
+    // The guard above matched nothing, so this version is not an editable
+    // working copy. Stop here: deleting the chapters anyway would empty
+    // the very outline the guard exists to protect.
+    if (updated.length === 0) {
+      throw new Error("Outline is no longer an editable working copy");
+    }
 
     await tx
       .delete(outlineChapters)
@@ -494,6 +502,65 @@ export async function replaceOutlineContent(
 
   if (executor) return run(executor);
   await getDb().transaction(run);
+}
+
+export type RestoreOutlineOutcome =
+  | { kind: "not-found" }
+  | { kind: "missing" }
+  | { kind: "already-current"; version: number }
+  | { kind: "restored"; version: number };
+
+/**
+ * Copy an earlier outline version forward as the new current one.
+ *
+ * The copy and the project's return to draft are one transaction: a project
+ * left "approved" while its current outline is a freshly restored draft
+ * would misrepresent what was actually approved. The project row is locked
+ * first, so a concurrent save or approval serializes behind this.
+ */
+export async function restoreOutlineVersion(
+  projectId: string,
+  userId: string,
+  version: number,
+): Promise<RestoreOutlineOutcome> {
+  const db = getDb();
+  return db.transaction(async (tx): Promise<RestoreOutlineOutcome> => {
+    const [project] = await tx
+      .select()
+      .from(projects)
+      .where(and(eq(projects.id, projectId), eq(projects.userId, userId)))
+      .limit(1)
+      .for("update");
+    if (!project) return { kind: "not-found" };
+
+    const target = await findOutlineVersion(projectId, userId, version, tx);
+    if (!target) return { kind: "missing" };
+    if (target.outline.isCurrent) {
+      return { kind: "already-current", version: target.outline.version };
+    }
+
+    const { version: newVersion } = await createOutlineVersion(
+      projectId,
+      userId,
+      {
+        source: "restored",
+        restoredFromVersion: target.outline.version,
+        introductionSummary: target.outline.introductionSummary,
+        introductionHook: target.outline.introductionHook,
+        conclusionSummary: target.outline.conclusionSummary,
+        conclusionCallToAction: target.outline.conclusionCallToAction,
+        chapters: target.chapters.map(storedChapterToDraft),
+      },
+      tx,
+    );
+
+    await tx
+      .update(projects)
+      .set({ outlineStatus: "draft", outlineApprovedAt: null, updatedAt: new Date() })
+      .where(and(eq(projects.id, projectId), eq(projects.userId, userId)));
+
+    return { kind: "restored", version: newVersion };
+  });
 }
 
 function outputChapterToDraft(chapter: OutlineChapterOutput): OutlineChapterDraft {
@@ -627,7 +694,23 @@ export async function regenerateOutlineChapter(
     user: prompt.user,
     schema: outlineChapterRegenOutputSchema,
     persist: async (output, generationId) => {
-      const chapters = current.chapters.map((chapter, index) =>
+      // Re-read instead of reusing the snapshot taken before the model
+      // call. Generation takes seconds, and an autosave or another
+      // regeneration can land in that window — rebuilding from the stale
+      // copy would silently revert whatever it wrote. Note that comparing
+      // outline ids would not be enough: an autosave into an existing
+      // working copy rewrites its content in place, keeping the same id.
+      const fresh = await findCurrentOutline(projectId, userId);
+      if (!fresh || fresh.chapters.length === 0) {
+        throw new AiError("provider", "The outline changed while regenerating");
+      }
+      if (chapterIndex >= fresh.chapters.length) {
+        throw new AiError("provider", "That chapter no longer exists in the outline");
+      }
+
+      // Everything except the regenerated chapter comes from the fresh
+      // read, so concurrent edits survive.
+      const chapters = fresh.chapters.map((chapter, index) =>
         index === chapterIndex
           ? outputChapterToDraft(output.chapter)
           : storedChapterToDraft(chapter),
@@ -636,10 +719,10 @@ export async function regenerateOutlineChapter(
       return createOutlineVersion(projectId, userId, {
         source: "generated",
         generationId,
-        introductionSummary: current.outline.introductionSummary,
-        introductionHook: current.outline.introductionHook,
-        conclusionSummary: current.outline.conclusionSummary,
-        conclusionCallToAction: current.outline.conclusionCallToAction,
+        introductionSummary: fresh.outline.introductionSummary,
+        introductionHook: fresh.outline.introductionHook,
+        conclusionSummary: fresh.outline.conclusionSummary,
+        conclusionCallToAction: fresh.outline.conclusionCallToAction,
         chapters,
       });
     },

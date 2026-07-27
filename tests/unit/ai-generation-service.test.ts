@@ -18,6 +18,8 @@ type Executed = { sql: string; params: unknown[] };
 const executed: Executed[] = [];
 let rowQueue: unknown[][] = [];
 let insertShouldFailUnique = false;
+/** Simulates the connection dropping while recording success. */
+let succeededUpdateShouldFail = false;
 
 vi.mock("@/lib/db", () => ({
   getDb: () =>
@@ -29,6 +31,9 @@ vi.mock("@/lib/db", () => ({
           ) as Error & { code: string };
           error.code = "23505";
           throw error;
+        }
+        if (succeededUpdateShouldFail && params.includes("succeeded")) {
+          throw new Error("connection terminated unexpectedly");
         }
         executed.push({ sql, params });
         // The proxy driver maps rows positionally (array per row).
@@ -85,6 +90,7 @@ beforeEach(() => {
   executed.length = 0;
   rowQueue = [];
   insertShouldFailUnique = false;
+  succeededUpdateShouldFail = false;
   generateStructured.mockReset();
   reserveUsageSlot.mockReset();
   releaseUsageSlot.mockReset();
@@ -194,6 +200,25 @@ describe("runStructuredGeneration", () => {
     expect(releaseUsageSlot).toHaveBeenCalledWith(USER_ID, "2026-07-01");
     const update = finalizeQuery();
     expect(update!.params).toContain("failed");
+  });
+
+  it("keeps the slot charged when content was persisted but finalizing fails", async () => {
+    rowQueue = [[], [[GENERATION_ID]], []];
+    generateStructured.mockResolvedValue({
+      output: { answer: "ok" },
+      model: "mock",
+      inputTokens: 1,
+      outputTokens: 1,
+    });
+    succeededUpdateShouldFail = true;
+
+    await expect(runStructuredGeneration(params)).rejects.toThrow();
+
+    // The content was written before the failure, so the author keeps it.
+    // Refunding here would hand out a free generation and leave usage
+    // history disagreeing with what is actually stored.
+    expect(persist).toHaveBeenCalled();
+    expect(releaseUsageSlot).not.toHaveBeenCalled();
   });
 
   it("reaps a generation abandoned by a crashed process and returns its slot", async () => {

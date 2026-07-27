@@ -23,9 +23,35 @@ vi.mock("@/lib/db", () => ({
   getDb: () => db,
 }));
 
+/**
+ * Runs while the "model" is generating, so a test can land a concurrent
+ * write in exactly the window a real generation leaves open.
+ */
+let duringGeneration: (() => Promise<void>) | null = null;
+
+vi.mock("@/lib/ai/provider", async () => {
+  const { createMockProvider } = await import("@/lib/ai/providers/mock");
+  const inner = createMockProvider();
+  return {
+    getAiProvider: () => ({
+      name: "mock" as const,
+      generateStructured: async (request: Parameters<typeof inner.generateStructured>[0]) => {
+        const result = await inner.generateStructured(request);
+        if (duringGeneration) await duringGeneration();
+        return result;
+      },
+    }),
+  };
+});
+
 const { findCurrentOutline, listProjectGenerations } = await import("@/lib/db/ai");
-const { acceptPositioning, createOutlineVersion, replaceOutlineContent } =
-  await import("@/lib/ai/features");
+const {
+  acceptPositioning,
+  createOutlineVersion,
+  regenerateOutlineChapter,
+  replaceOutlineContent,
+  restoreOutlineVersion,
+} = await import("@/lib/ai/features");
 const { runStructuredGeneration } = await import("@/lib/ai/generation-service");
 const { reserveUsageSlot, releaseUsageSlot, getUsageSummary } =
   await import("@/lib/ai/usage-service");
@@ -212,7 +238,7 @@ describeIfDb("Phase 3 AI tables against a real database", () => {
     expect(accepted).toHaveLength(1);
   });
 
-  it("refuses to rewrite a version history points at", async () => {
+  it("refuses to rewrite a version history points at, without emptying it", async () => {
     if (!db) return;
     // A generated version is a restore point; only an "edited" working copy
     // may ever be rewritten in place.
@@ -234,28 +260,39 @@ describeIfDb("Phase 3 AI tables against a real database", () => {
       ],
     });
 
-    await replaceOutlineContent(generated.outlineId, projectId, ownerId, {
-      introductionSummary: "Overwritten",
-      introductionHook: null,
-      conclusionSummary: null,
-      conclusionCallToAction: null,
-      chapters: [
-        {
-          title: "Overwritten chapter",
-          summary: null,
-          keyPoints: null,
-          readerOutcome: null,
-          estimatedWordCount: null,
-          sections: null,
-        },
-      ],
-    });
+    await expect(
+      replaceOutlineContent(generated.outlineId, projectId, ownerId, {
+        introductionSummary: "Overwritten",
+        introductionHook: null,
+        conclusionSummary: null,
+        conclusionCallToAction: null,
+        chapters: [
+          {
+            title: "Overwritten chapter",
+            summary: null,
+            keyPoints: null,
+            readerOutcome: null,
+            estimatedWordCount: null,
+            sections: null,
+          },
+        ],
+      }),
+    ).rejects.toThrow();
 
     const [row] = await db
       .select({ introductionSummary: schema.outlines.introductionSummary })
       .from(schema.outlines)
       .where(eq(schema.outlines.id, generated.outlineId));
     expect(row.introductionSummary).toBe("Original intro");
+
+    // The refusal must not have deleted the chapters on its way out —
+    // that would empty the very version the guard protects.
+    const chapters = await db
+      .select({ title: schema.outlineChapters.title })
+      .from(schema.outlineChapters)
+      .where(eq(schema.outlineChapters.outlineId, generated.outlineId));
+    expect(chapters).toHaveLength(1);
+    expect(chapters[0].title).toBe("Original chapter");
   });
 
   it("reaps an abandoned pending generation instead of blocking forever", async () => {
@@ -299,6 +336,90 @@ describeIfDb("Phase 3 AI tables against a real database", () => {
       .from(schema.aiGenerations)
       .where(eq(schema.aiGenerations.id, abandoned[0].id));
     expect(reaped.status).toBe("failed");
+  });
+
+  it("regenerates a chapter against the outline as it is when the model returns", async () => {
+    if (!db) return;
+    await db
+      .update(schema.userAccess)
+      .set({ aiMonthlyLimit: 100 })
+      .where(eq(schema.userAccess.userId, ownerId));
+
+    const chapter = (title: string) => ({
+      title,
+      summary: null,
+      keyPoints: null,
+      readerOutcome: null,
+      estimatedWordCount: null,
+      sections: null,
+    });
+
+    // The state the caller sees before generation starts.
+    await createOutlineVersion(projectId, ownerId, {
+      source: "edited",
+      introductionSummary: "Intro",
+      introductionHook: null,
+      conclusionSummary: null,
+      conclusionCallToAction: null,
+      chapters: [chapter("One"), chapter("Two"), chapter("Three")],
+    });
+
+    // The author edits a *different* chapter while the model is still
+    // working. Regeneration must build on that, not on the copy it read
+    // before the call — otherwise the edit is silently reverted.
+    duringGeneration = async () => {
+      const inFlight = await findCurrentOutline(projectId, ownerId);
+      await replaceOutlineContent(inFlight!.outline.id, projectId, ownerId, {
+        introductionSummary: "Intro",
+        introductionHook: null,
+        conclusionSummary: null,
+        conclusionCallToAction: null,
+        chapters: [chapter("One"), chapter("Two"), chapter("Three, edited mid-flight")],
+      });
+    };
+
+    try {
+      await regenerateOutlineChapter(projectId, ownerId, 0, null);
+    } finally {
+      duringGeneration = null;
+    }
+
+    const after = await findCurrentOutline(projectId, ownerId);
+    expect(after!.chapters).toHaveLength(3);
+    // Chapter 1 is the regenerated one...
+    expect(after!.chapters[0].title).toContain("[Mock]");
+    // ...and the concurrent edit to chapter 3 survived.
+    expect(after!.chapters[2].title).toBe("Three, edited mid-flight");
+  });
+
+  it("restores a version and clears approval as one unit", async () => {
+    if (!db) return;
+    const current = await findCurrentOutline(projectId, ownerId);
+    const restoreTo = current!.outline.version - 1;
+
+    await db
+      .update(schema.projects)
+      .set({ outlineStatus: "approved", outlineApprovedAt: new Date() })
+      .where(eq(schema.projects.id, projectId));
+
+    await restoreOutlineVersion(projectId, ownerId, restoreTo);
+
+    const [project] = await db
+      .select({
+        outlineStatus: schema.projects.outlineStatus,
+        outlineApprovedAt: schema.projects.outlineApprovedAt,
+      })
+      .from(schema.projects)
+      .where(eq(schema.projects.id, projectId));
+
+    // Content and approval state moved together: an approved project whose
+    // current outline is a restored draft would misrepresent what was approved.
+    expect(project.outlineStatus).toBe("draft");
+    expect(project.outlineApprovedAt).toBeNull();
+
+    const restored = await findCurrentOutline(projectId, ownerId);
+    expect(restored!.outline.source).toBe("restored");
+    expect(restored!.outline.restoredFromVersion).toBe(restoreTo);
   });
 
   it("hides every AI row from another user", async () => {

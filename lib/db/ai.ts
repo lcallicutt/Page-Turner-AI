@@ -112,13 +112,17 @@ export async function findCurrentOutline(
   return { outline, chapters };
 }
 
-/** A specific outline version with chapters, scoped to the owner. */
+/**
+ * A specific outline version with chapters, scoped to the owner. Accepts an
+ * executor so a restore can read and write inside one transaction.
+ */
 export async function findOutlineVersion(
   projectId: string,
   userId: string,
   version: number,
+  executor?: DbExecutor,
 ): Promise<OutlineWithChapters | null> {
-  const db = getDb();
+  const db = executor ?? getDb();
   const [outline] = await db
     .select()
     .from(outlines)

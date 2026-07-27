@@ -9,10 +9,11 @@ import {
   acceptPositioning,
   createOutlineVersion,
   replaceOutlineContent,
+  restoreOutlineVersion,
   selectTitle,
   type OutlineChapterDraft,
 } from "@/lib/ai/features";
-import { findCurrentOutline, findOutlineVersion } from "@/lib/db/ai";
+import { findCurrentOutline } from "@/lib/db/ai";
 import { findOwnedProject } from "@/lib/db/projects";
 import { syncProjectProgress } from "@/lib/db/progress";
 import {
@@ -243,43 +244,21 @@ export async function restoreOutlineVersionAction(
   const { projectId, version } = parsed.data;
 
   try {
-    const project = await findOwnedProject(projectId, userId);
-    if (!project) return failure(NOT_FOUND_ERROR);
+    const outcome = await restoreOutlineVersion(projectId, userId, version);
 
-    const target = await findOutlineVersion(projectId, userId, version);
-    if (!target) return failure("That outline version could not be found.");
-    if (target.outline.isCurrent) {
-      return success({ version: target.outline.version });
+    if (outcome.kind === "not-found") return failure(NOT_FOUND_ERROR);
+    if (outcome.kind === "missing") {
+      return failure("That outline version could not be found.");
     }
-
-    const { version: newVersion } = await createOutlineVersion(projectId, userId, {
-      source: "restored",
-      restoredFromVersion: target.outline.version,
-      introductionSummary: target.outline.introductionSummary,
-      introductionHook: target.outline.introductionHook,
-      conclusionSummary: target.outline.conclusionSummary,
-      conclusionCallToAction: target.outline.conclusionCallToAction,
-      chapters: target.chapters.map((chapter) => ({
-        title: chapter.title,
-        summary: chapter.summary,
-        keyPoints: chapter.keyPoints,
-        readerOutcome: chapter.readerOutcome,
-        estimatedWordCount: chapter.estimatedWordCount,
-        sections: chapter.sections,
-      })),
-    });
-
-    const db = getDb();
-    await db
-      .update(projects)
-      .set({ outlineStatus: "draft", outlineApprovedAt: null, updatedAt: new Date() })
-      .where(and(eq(projects.id, projectId), eq(projects.userId, userId)));
+    if (outcome.kind === "already-current") {
+      return success({ version: outcome.version });
+    }
 
     await syncProjectProgress(projectId, userId);
 
     revalidatePath(`/dashboard/projects/${projectId}/outline`);
     revalidatePath(`/dashboard/projects/${projectId}/outline/review`);
-    return success({ version: newVersion });
+    return success({ version: outcome.version });
   } catch (error) {
     logSafely("restore-outline", error);
     return failure(GENERIC_ERROR);

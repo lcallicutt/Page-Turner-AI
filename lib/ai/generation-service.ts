@@ -167,6 +167,12 @@ export async function runStructuredGeneration<Schema extends z.ZodType, Persiste
   }
 
   // 3–5. Provider call, persistence, then finalize either way.
+  //
+  // Tracks whether the author's content actually landed. Once it has, a
+  // later failure (the finalize UPDATE, say) must not refund the slot:
+  // they keep the generated result, so refunding would hand out free
+  // generations and leave usage history disagreeing with what was stored.
+  let didPersist = false;
   try {
     const result = await provider.generateStructured({
       kind: params.kind,
@@ -180,6 +186,7 @@ export async function runStructuredGeneration<Schema extends z.ZodType, Persiste
     // Validation and writes happen before the row is marked succeeded, so a
     // result the author cannot use is never billed as one they can.
     const persisted = await params.persist(result.output, generationId);
+    didPersist = true;
 
     await db
       .update(aiGenerations)
@@ -194,7 +201,9 @@ export async function runStructuredGeneration<Schema extends z.ZodType, Persiste
 
     return { ...result, generationId, persisted };
   } catch (error) {
-    await releaseUsageSlot(params.userId, periodStart);
+    if (!didPersist) {
+      await releaseUsageSlot(params.userId, periodStart);
+    }
     await finalizeFailure(generationId, params.userId, error);
     throw error;
   }

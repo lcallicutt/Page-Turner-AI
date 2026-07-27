@@ -63,9 +63,14 @@ touches nothing above the provider layer.
    purpose: a result that turns out to be unusable (an outline with no
    chapters, a write that fails) must not leave the audit row reading
    "succeeded" while the author is charged for output they never received.
-5. **Finalize** — success records model and token counts; any failure after
-   the reservation records our internal error code (never a raw provider
-   message) and releases the usage slot.
+5. **Finalize** — success records model and token counts; a failure records
+   our internal error code (never a raw provider message).
+
+The usage slot is refunded only when **nothing was delivered**. Once
+`persist` has resolved the author owns the generated content, so a later
+failure (the finalize write, say) records the failure without refunding —
+refunding there would hand out a free generation and leave usage history
+disagreeing with what is actually stored.
 
 ## Error taxonomy
 
@@ -99,7 +104,12 @@ Outlines are stored as versions (`outlines` + `outline_chapters`):
   instead of one version per keystroke burst.
 - **Chapter regeneration** builds a new version by copying every other
   chapter verbatim — approved or hand-edited work is never touched by a
-  regeneration of a different chapter.
+  regeneration of a different chapter. The copy is taken from a **fresh
+  read at persist time**, not from the snapshot read before the model call:
+  generation takes seconds, and an autosave landing in that window would
+  otherwise be silently reverted. Comparing outline ids would not be
+  enough, because an autosave into an existing working copy rewrites its
+  content in place and keeps the same id.
 - **Approval** stamps `outline_status = approved` on the project; editing
   or restoring afterwards moves it back to `draft` because approval always
   refers to a specific outline state.

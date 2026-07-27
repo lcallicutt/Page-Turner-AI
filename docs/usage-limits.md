@@ -13,7 +13,9 @@ has a predictable cost ceiling.
   generations that produced something. "Failed" covers more than provider
   errors: an output that fails validation (an outline with no chapters) or
   cannot be persisted also refunds the slot, because the gateway validates
-  and writes before marking the request succeeded.
+  and writes before marking the request succeeded. The converse also holds:
+  once the content has been written the slot stays spent, even if recording
+  the result afterwards fails, since the author keeps what was generated.
 - Denied requests (limit reached, duplicate in flight) never consume a slot.
 - A generation abandoned by a crashed process is reaped on the project's
   next attempt, and its orphaned slot is credited back to the month it was
