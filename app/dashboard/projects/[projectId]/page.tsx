@@ -103,8 +103,8 @@ export default async function ProjectOverviewPage({
             <h2 className="text-lg">Planning progress</h2>
           </CardTitle>
           <CardDescription>
-            {planningProgress}% of your book plan is complete. Planning is the first quarter of
-            the full publishing journey.
+            {planningProgress}% of your book plan is complete. Planning is the opening stretch
+            of the full publishing journey — the AI tools below build on it.
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-6">

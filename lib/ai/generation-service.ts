@@ -38,15 +38,25 @@ export interface RunGenerationOutcome<T> extends StructuredGenerationResult<T> {
   generationId: string;
 }
 
-/** Postgres unique_violation, thrown when a pending row already exists. */
+/**
+ * Postgres unique_violation, thrown when a pending row already exists.
+ * Drizzle wraps driver errors (DrizzleQueryError with a `cause`), so the
+ * whole cause chain is inspected.
+ */
 function isUniqueViolation(error: unknown): boolean {
-  if (typeof error !== "object" || error === null) return false;
-  const code = (error as { code?: unknown }).code;
-  const message = (error as { message?: unknown }).message;
-  return (
-    code === "23505" ||
-    (typeof message === "string" && message.includes("ai_generations_pending_unique"))
-  );
+  let current: unknown = error;
+  for (let depth = 0; depth < 5 && typeof current === "object" && current !== null; depth++) {
+    const code = (current as { code?: unknown }).code;
+    const message = (current as { message?: unknown }).message;
+    if (
+      code === "23505" ||
+      (typeof message === "string" && message.includes("ai_generations_pending_unique"))
+    ) {
+      return true;
+    }
+    current = (current as { cause?: unknown }).cause;
+  }
+  return false;
 }
 
 export async function runStructuredGeneration<Schema extends z.ZodType>(
