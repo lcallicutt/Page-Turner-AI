@@ -449,9 +449,7 @@ export async function replaceOutlineContent(
 
     await tx
       .delete(outlineChapters)
-      .where(
-        and(eq(outlineChapters.outlineId, outlineId), eq(outlineChapters.userId, userId)),
-      );
+      .where(and(eq(outlineChapters.outlineId, outlineId), eq(outlineChapters.userId, userId)));
 
     if (draft.chapters.length > 0) {
       await tx.insert(outlineChapters).values(
