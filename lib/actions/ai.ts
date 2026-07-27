@@ -1,0 +1,278 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { and, eq } from "drizzle-orm";
+import { getDb } from "@/lib/db";
+import { projectActivities, projects } from "@/db/schema";
+import { getCurrentUserId } from "@/lib/auth/current-user";
+import {
+  acceptPositioning,
+  createOutlineVersion,
+  selectTitle,
+  type OutlineChapterDraft,
+} from "@/lib/ai/features";
+import { findCurrentOutline, findOutlineVersion } from "@/lib/db/ai";
+import { findOwnedProject } from "@/lib/db/projects";
+import { syncProjectProgress } from "@/lib/db/progress";
+import {
+  acceptPositioningSchema,
+  approveOutlineSchema,
+  restoreOutlineSchema,
+  saveOutlineSchema,
+  selectTitleSchema,
+} from "@/lib/validations/ai";
+import {
+  failure,
+  fromZodError,
+  logSafely,
+  success,
+  GENERIC_ERROR,
+  NOT_FOUND_ERROR,
+  type ActionResult,
+} from "./action-result";
+
+/**
+ * Server actions for the AI workflow's *non-generation* mutations.
+ * Generation itself goes through the POST route handlers under
+ * /api/projects/[projectId]/ai — this module only records decisions the
+ * author makes about already-generated content, plus outline editing.
+ */
+
+export async function acceptPositioningAction(input: unknown): Promise<ActionResult> {
+  const userId = await getCurrentUserId();
+  if (!userId) return failure("You need to be signed in to do that.");
+
+  const parsed = acceptPositioningSchema.safeParse(input);
+  if (!parsed.success) return fromZodError(parsed.error);
+
+  try {
+    const project = await findOwnedProject(parsed.data.projectId, userId);
+    if (!project) return failure(NOT_FOUND_ERROR);
+
+    const accepted = await acceptPositioning(
+      parsed.data.projectId,
+      userId,
+      parsed.data.recommendationId,
+    );
+    if (!accepted) return failure(NOT_FOUND_ERROR);
+
+    revalidatePath(`/dashboard/projects/${parsed.data.projectId}`);
+    revalidatePath(`/dashboard/projects/${parsed.data.projectId}/ai-positioning`);
+    return success(undefined);
+  } catch (error) {
+    logSafely("accept-positioning", error);
+    return failure(GENERIC_ERROR);
+  }
+}
+
+export async function selectTitleAction(
+  input: unknown,
+): Promise<ActionResult<{ title: string; subtitle: string | null }>> {
+  const userId = await getCurrentUserId();
+  if (!userId) return failure("You need to be signed in to do that.");
+
+  const parsed = selectTitleSchema.safeParse(input);
+  if (!parsed.success) return fromZodError(parsed.error);
+
+  try {
+    const project = await findOwnedProject(parsed.data.projectId, userId);
+    if (!project) return failure(NOT_FOUND_ERROR);
+
+    const selection =
+      parsed.data.kind === "option"
+        ? { kind: "option" as const, titleOptionId: parsed.data.titleOptionId }
+        : {
+            kind: "custom" as const,
+            title: parsed.data.title,
+            subtitle: parsed.data.subtitle?.trim() ? parsed.data.subtitle : null,
+          };
+
+    const result = await selectTitle(parsed.data.projectId, userId, selection);
+    if (!result) return failure(NOT_FOUND_ERROR);
+
+    revalidatePath(`/dashboard/projects/${parsed.data.projectId}`);
+    revalidatePath(`/dashboard/projects/${parsed.data.projectId}/titles`);
+    return success(result);
+  } catch (error) {
+    logSafely("select-title", error);
+    return failure(GENERIC_ERROR);
+  }
+}
+
+export type OutlineSaveResult = {
+  version: number;
+  savedAt: string;
+};
+
+/**
+ * Save outline edits as a new version. Append-only versioning means an
+ * autosave can never destroy earlier work; approving is a separate,
+ * deliberate step, and editing an approved outline moves it back to draft.
+ */
+export async function saveOutlineAction(
+  input: unknown,
+): Promise<ActionResult<OutlineSaveResult>> {
+  const userId = await getCurrentUserId();
+  if (!userId) return failure("You need to be signed in to do that.");
+
+  const parsed = saveOutlineSchema.safeParse(input);
+  if (!parsed.success) return fromZodError(parsed.error);
+
+  const { projectId } = parsed.data;
+
+  try {
+    const project = await findOwnedProject(projectId, userId);
+    if (!project) return failure(NOT_FOUND_ERROR);
+
+    const current = await findCurrentOutline(projectId, userId);
+    if (!current) {
+      return failure("Generate an outline before editing it.");
+    }
+
+    const chapters: OutlineChapterDraft[] = parsed.data.chapters.map((chapter) => ({
+      title: chapter.title,
+      summary: chapter.summary?.trim() ? chapter.summary : null,
+      keyPoints:
+        chapter.keyPoints && chapter.keyPoints.filter((p) => p.trim()).length > 0
+          ? chapter.keyPoints.filter((p) => p.trim())
+          : null,
+      readerOutcome: chapter.readerOutcome?.trim() ? chapter.readerOutcome : null,
+      estimatedWordCount: chapter.estimatedWordCount ?? null,
+      sections: chapter.sections && chapter.sections.length > 0 ? chapter.sections : null,
+    }));
+
+    const { version } = await createOutlineVersion(projectId, userId, {
+      source: "edited",
+      introductionSummary: parsed.data.introductionSummary?.trim() || null,
+      introductionHook: parsed.data.introductionHook?.trim() || null,
+      conclusionSummary: parsed.data.conclusionSummary?.trim() || null,
+      conclusionCallToAction: parsed.data.conclusionCallToAction?.trim() || null,
+      chapters,
+    });
+
+    const db = getDb();
+    await db
+      .update(projects)
+      .set({ outlineStatus: "draft", outlineApprovedAt: null, updatedAt: new Date() })
+      .where(and(eq(projects.id, projectId), eq(projects.userId, userId)));
+
+    await syncProjectProgress(projectId, userId);
+
+    revalidatePath(`/dashboard/projects/${projectId}/outline`);
+    return success({ version, savedAt: new Date().toISOString() });
+  } catch (error) {
+    logSafely("save-outline", error);
+    return failure("We couldn't save your outline. Check your connection and try again.");
+  }
+}
+
+export async function restoreOutlineVersionAction(
+  input: unknown,
+): Promise<ActionResult<{ version: number }>> {
+  const userId = await getCurrentUserId();
+  if (!userId) return failure("You need to be signed in to do that.");
+
+  const parsed = restoreOutlineSchema.safeParse(input);
+  if (!parsed.success) return fromZodError(parsed.error);
+
+  const { projectId, version } = parsed.data;
+
+  try {
+    const project = await findOwnedProject(projectId, userId);
+    if (!project) return failure(NOT_FOUND_ERROR);
+
+    const target = await findOutlineVersion(projectId, userId, version);
+    if (!target) return failure("That outline version could not be found.");
+    if (target.outline.isCurrent) {
+      return success({ version: target.outline.version });
+    }
+
+    const { version: newVersion } = await createOutlineVersion(projectId, userId, {
+      source: "restored",
+      restoredFromVersion: target.outline.version,
+      introductionSummary: target.outline.introductionSummary,
+      introductionHook: target.outline.introductionHook,
+      conclusionSummary: target.outline.conclusionSummary,
+      conclusionCallToAction: target.outline.conclusionCallToAction,
+      chapters: target.chapters.map((chapter) => ({
+        title: chapter.title,
+        summary: chapter.summary,
+        keyPoints: chapter.keyPoints,
+        readerOutcome: chapter.readerOutcome,
+        estimatedWordCount: chapter.estimatedWordCount,
+        sections: chapter.sections,
+      })),
+    });
+
+    const db = getDb();
+    await db
+      .update(projects)
+      .set({ outlineStatus: "draft", outlineApprovedAt: null, updatedAt: new Date() })
+      .where(and(eq(projects.id, projectId), eq(projects.userId, userId)));
+
+    await syncProjectProgress(projectId, userId);
+
+    revalidatePath(`/dashboard/projects/${projectId}/outline`);
+    revalidatePath(`/dashboard/projects/${projectId}/outline/review`);
+    return success({ version: newVersion });
+  } catch (error) {
+    logSafely("restore-outline", error);
+    return failure(GENERIC_ERROR);
+  }
+}
+
+/**
+ * Approve the current outline. Approval is re-validated server-side: there
+ * must actually be a current outline with at least one chapter.
+ */
+export async function approveOutlineAction(input: unknown): Promise<ActionResult> {
+  const userId = await getCurrentUserId();
+  if (!userId) return failure("You need to be signed in to do that.");
+
+  const parsed = approveOutlineSchema.safeParse(input);
+  if (!parsed.success) return fromZodError(parsed.error);
+
+  const { projectId } = parsed.data;
+
+  try {
+    const project = await findOwnedProject(projectId, userId);
+    if (!project) return failure(NOT_FOUND_ERROR);
+
+    const current = await findCurrentOutline(projectId, userId);
+    if (!current || current.chapters.length === 0) {
+      return failure("Generate an outline before approving it.");
+    }
+
+    // Idempotent: approving an already-approved outline changes nothing.
+    if (project.outlineStatus !== "approved") {
+      const db = getDb();
+      await db
+        .update(projects)
+        .set({
+          outlineStatus: "approved",
+          outlineApprovedAt: new Date(),
+          aiStage: "outline-approved",
+          updatedAt: new Date(),
+        })
+        .where(and(eq(projects.id, projectId), eq(projects.userId, userId)));
+
+      await db.insert(projectActivities).values({
+        projectId,
+        userId,
+        activityType: "outline_approved",
+        description: `Approved the outline for "${project.title}"`,
+      });
+
+      await syncProjectProgress(projectId, userId);
+    }
+
+    revalidatePath(`/dashboard/projects/${projectId}`);
+    revalidatePath(`/dashboard/projects/${projectId}/outline`);
+    revalidatePath(`/dashboard/projects/${projectId}/outline/review`);
+    revalidatePath("/dashboard");
+    return success(undefined);
+  } catch (error) {
+    logSafely("approve-outline", error);
+    return failure(GENERIC_ERROR);
+  }
+}

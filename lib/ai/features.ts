@@ -1,0 +1,579 @@
+import "server-only";
+import { and, eq, isNotNull, sql } from "drizzle-orm";
+import { getDb } from "@/lib/db";
+import {
+  outlineChapters,
+  outlines,
+  positioningRecommendations,
+  projectActivities,
+  projects,
+  titleOptions,
+  type NewOutlineChapter,
+  type OutlineChapter,
+  type Project,
+} from "@/db/schema";
+import { findCurrentOutline } from "@/lib/db/ai";
+import { findOwnedProjectWithPlan, type ProjectWithPlan } from "@/lib/db/projects";
+import { syncProjectProgress } from "@/lib/db/progress";
+import { AiError } from "./errors";
+import { runStructuredGeneration } from "./generation-service";
+import {
+  buildOutlineChapterPrompt,
+  buildOutlinePrompt,
+  OUTLINE_CHAPTER_PROMPT_VERSION,
+  OUTLINE_PROMPT_VERSION,
+} from "./prompts/outline";
+import { buildPositioningPrompt, POSITIONING_PROMPT_VERSION } from "./prompts/positioning";
+import { buildTitlesPrompt, TITLES_PROMPT_VERSION } from "./prompts/titles";
+import {
+  outlineChapterRegenOutputSchema,
+  outlineOutputSchema,
+  type OutlineChapterOutput,
+  type OutlineOutput,
+} from "./schemas/outline";
+import { positioningOutputSchema } from "./schemas/positioning";
+import { titlesOutputSchema } from "./schemas/titles";
+
+/**
+ * Feature-level AI flows. Each one:
+ *   1. loads the project scoped to its owner (the IDOR guard)
+ *   2. builds a versioned prompt from owned data
+ *   3. runs the generation through the shared gateway (usage limits,
+ *      duplicate lock, audit trail)
+ *   4. persists results and advances derived project state
+ *
+ * Nothing here trusts client input beyond ids that are re-checked against
+ * ownership, and free-text instructions that are sanitized into data blocks.
+ */
+
+const AI_STAGE_ORDER = [
+  "not-started",
+  "positioning",
+  "titles",
+  "outline",
+  "outline-approved",
+] as const;
+type AiStage = (typeof AI_STAGE_ORDER)[number];
+
+/** Advance ai_stage forward only — revisiting an earlier tool never rewinds. */
+async function advanceAiStage(project: Project, stage: AiStage): Promise<void> {
+  if (AI_STAGE_ORDER.indexOf(stage) <= AI_STAGE_ORDER.indexOf(project.aiStage)) return;
+  const db = getDb();
+  await db
+    .update(projects)
+    .set({ aiStage: stage, updatedAt: new Date() })
+    .where(and(eq(projects.id, project.id), eq(projects.userId, project.userId)));
+}
+
+async function recordAiActivity(
+  projectId: string,
+  userId: string,
+  activityType:
+    | "positioning_generated"
+    | "positioning_accepted"
+    | "titles_generated"
+    | "title_selected"
+    | "outline_generated"
+    | "outline_edited"
+    | "outline_restored"
+    | "outline_approved",
+  description: string,
+  metadata?: Record<string, string | number>,
+): Promise<void> {
+  const db = getDb();
+  await db
+    .insert(projectActivities)
+    .values({ projectId, userId, activityType, description, metadata });
+}
+
+async function loadOwnedOrThrow(projectId: string, userId: string): Promise<ProjectWithPlan> {
+  const loaded = await findOwnedProjectWithPlan(projectId, userId);
+  if (!loaded) {
+    // Same not-found shape whether the project is missing or someone
+    // else's; callers translate this to their standard not-found reply.
+    throw new AiError("provider", "Project not found");
+  }
+  return loaded;
+}
+
+// ---------------------------------------------------------------------------
+// Positioning
+// ---------------------------------------------------------------------------
+
+export async function generatePositioningForProject(projectId: string, userId: string) {
+  const loaded = await loadOwnedOrThrow(projectId, userId);
+  const prompt = buildPositioningPrompt(loaded);
+
+  const result = await runStructuredGeneration({
+    userId,
+    projectId,
+    kind: "positioning",
+    promptVersion: POSITIONING_PROMPT_VERSION,
+    system: prompt.system,
+    user: prompt.user,
+    schema: positioningOutputSchema,
+  });
+
+  const db = getDb();
+  const [recommendation] = await db
+    .insert(positioningRecommendations)
+    .values({
+      projectId,
+      userId,
+      generationId: result.generationId,
+      content: result.output,
+    })
+    .returning();
+
+  await advanceAiStage(loaded.project, "positioning");
+  await recordAiActivity(
+    projectId,
+    userId,
+    "positioning_generated",
+    `Generated a positioning recommendation for "${loaded.project.title}"`,
+  );
+
+  return { recommendation, generationId: result.generationId };
+}
+
+export async function acceptPositioning(
+  projectId: string,
+  userId: string,
+  recommendationId: string,
+): Promise<boolean> {
+  const db = getDb();
+
+  // Clear any previous acceptance, then stamp the chosen one — both writes
+  // are scoped to the owner. Returning tells us the id really belongs to
+  // this project and user.
+  await db
+    .update(positioningRecommendations)
+    .set({ acceptedAt: null })
+    .where(
+      and(
+        eq(positioningRecommendations.projectId, projectId),
+        eq(positioningRecommendations.userId, userId),
+        isNotNull(positioningRecommendations.acceptedAt),
+      ),
+    );
+
+  const updated = await db
+    .update(positioningRecommendations)
+    .set({ acceptedAt: new Date() })
+    .where(
+      and(
+        eq(positioningRecommendations.id, recommendationId),
+        eq(positioningRecommendations.projectId, projectId),
+        eq(positioningRecommendations.userId, userId),
+      ),
+    )
+    .returning({ id: positioningRecommendations.id });
+
+  if (updated.length === 0) return false;
+
+  await syncProjectProgress(projectId, userId);
+  await recordAiActivity(
+    projectId,
+    userId,
+    "positioning_accepted",
+    "Accepted a positioning recommendation",
+  );
+  return true;
+}
+
+// ---------------------------------------------------------------------------
+// Titles
+// ---------------------------------------------------------------------------
+
+export async function generateTitlesForProject(projectId: string, userId: string) {
+  const loaded = await loadOwnedOrThrow(projectId, userId);
+
+  const acceptedRows = await getDb()
+    .select({ content: positioningRecommendations.content })
+    .from(positioningRecommendations)
+    .where(
+      and(
+        eq(positioningRecommendations.projectId, projectId),
+        eq(positioningRecommendations.userId, userId),
+        isNotNull(positioningRecommendations.acceptedAt),
+      ),
+    )
+    .limit(1);
+
+  const prompt = buildTitlesPrompt({
+    project: loaded.project,
+    plan: loaded.plan,
+    positioning: acceptedRows[0]?.content ?? null,
+  });
+
+  const result = await runStructuredGeneration({
+    userId,
+    projectId,
+    kind: "titles",
+    promptVersion: TITLES_PROMPT_VERSION,
+    system: prompt.system,
+    user: prompt.user,
+    schema: titlesOutputSchema,
+  });
+
+  const db = getDb();
+  const options = await db
+    .insert(titleOptions)
+    .values(
+      result.output.options.map((option, index) => ({
+        projectId,
+        userId,
+        generationId: result.generationId,
+        title: option.title,
+        subtitle: option.subtitle || null,
+        style: option.style,
+        rationale: option.rationale || null,
+        sortOrder: index,
+      })),
+    )
+    .returning();
+
+  await advanceAiStage(loaded.project, "titles");
+  await recordAiActivity(
+    projectId,
+    userId,
+    "titles_generated",
+    `Generated ${options.length} title options for "${loaded.project.title}"`,
+    { count: options.length },
+  );
+
+  return { options, generationId: result.generationId };
+}
+
+export async function selectTitle(
+  projectId: string,
+  userId: string,
+  selection:
+    | { kind: "option"; titleOptionId: string }
+    | { kind: "custom"; title: string; subtitle: string | null },
+): Promise<{ title: string; subtitle: string | null } | null> {
+  const db = getDb();
+
+  let title: string;
+  let subtitle: string | null;
+
+  if (selection.kind === "option") {
+    const stamped = await db
+      .update(titleOptions)
+      .set({ selectedAt: new Date() })
+      .where(
+        and(
+          eq(titleOptions.id, selection.titleOptionId),
+          eq(titleOptions.projectId, projectId),
+          eq(titleOptions.userId, userId),
+        ),
+      )
+      .returning({ title: titleOptions.title, subtitle: titleOptions.subtitle });
+    if (stamped.length === 0) return null;
+
+    ({ title, subtitle } = stamped[0]);
+
+    // A single selection at a time: clear the mark from every other option.
+    await db
+      .update(titleOptions)
+      .set({ selectedAt: null })
+      .where(
+        and(
+          eq(titleOptions.projectId, projectId),
+          eq(titleOptions.userId, userId),
+          isNotNull(titleOptions.selectedAt),
+          sql`${titleOptions.id} <> ${selection.titleOptionId}`,
+        ),
+      );
+  } else {
+    title = selection.title;
+    subtitle = selection.subtitle;
+    // A custom title unselects any generated option.
+    await db
+      .update(titleOptions)
+      .set({ selectedAt: null })
+      .where(
+        and(
+          eq(titleOptions.projectId, projectId),
+          eq(titleOptions.userId, userId),
+          isNotNull(titleOptions.selectedAt),
+        ),
+      );
+  }
+
+  const updated = await db
+    .update(projects)
+    .set({ selectedTitle: title, selectedSubtitle: subtitle, updatedAt: new Date() })
+    .where(and(eq(projects.id, projectId), eq(projects.userId, userId)))
+    .returning({ id: projects.id });
+  if (updated.length === 0) return null;
+
+  const [project] = await db
+    .select()
+    .from(projects)
+    .where(and(eq(projects.id, projectId), eq(projects.userId, userId)))
+    .limit(1);
+  if (project) await advanceAiStage(project, "titles");
+
+  await syncProjectProgress(projectId, userId);
+  await recordAiActivity(projectId, userId, "title_selected", "Selected a book title");
+
+  return { title, subtitle };
+}
+
+// ---------------------------------------------------------------------------
+// Outline
+// ---------------------------------------------------------------------------
+
+/** Chapters as they are written into a new outline version. */
+export interface OutlineChapterDraft {
+  title: string;
+  summary: string | null;
+  keyPoints: string[] | null;
+  readerOutcome: string | null;
+  estimatedWordCount: number | null;
+  sections: { title: string; summary: string }[] | null;
+}
+
+export interface OutlineDraft {
+  source: "generated" | "edited" | "restored";
+  generationId?: string | null;
+  restoredFromVersion?: number | null;
+  introductionSummary: string | null;
+  introductionHook: string | null;
+  conclusionSummary: string | null;
+  conclusionCallToAction: string | null;
+  chapters: OutlineChapterDraft[];
+}
+
+/**
+ * Write a new outline version and make it current, in one transaction.
+ * Versions are append-only: nothing here deletes or mutates older versions,
+ * which is what makes restore trustworthy.
+ */
+export async function createOutlineVersion(
+  projectId: string,
+  userId: string,
+  draft: OutlineDraft,
+): Promise<{ outlineId: string; version: number }> {
+  const db = getDb();
+
+  return db.transaction(async (tx) => {
+    const [{ nextVersion }] = await tx
+      .select({
+        nextVersion: sql<number>`coalesce(max(${outlines.version}), 0) + 1`.mapWith(Number),
+      })
+      .from(outlines)
+      .where(and(eq(outlines.projectId, projectId), eq(outlines.userId, userId)));
+
+    await tx
+      .update(outlines)
+      .set({ isCurrent: false, updatedAt: new Date() })
+      .where(
+        and(
+          eq(outlines.projectId, projectId),
+          eq(outlines.userId, userId),
+          eq(outlines.isCurrent, true),
+        ),
+      );
+
+    const [created] = await tx
+      .insert(outlines)
+      .values({
+        projectId,
+        userId,
+        version: nextVersion,
+        source: draft.source,
+        generationId: draft.generationId ?? null,
+        restoredFromVersion: draft.restoredFromVersion ?? null,
+        isCurrent: true,
+        introductionSummary: draft.introductionSummary,
+        introductionHook: draft.introductionHook,
+        conclusionSummary: draft.conclusionSummary,
+        conclusionCallToAction: draft.conclusionCallToAction,
+      })
+      .returning({ id: outlines.id });
+
+    if (draft.chapters.length > 0) {
+      const rows: NewOutlineChapter[] = draft.chapters.map((chapter, index) => ({
+        outlineId: created.id,
+        projectId,
+        userId,
+        chapterNumber: index + 1,
+        sortOrder: index,
+        title: chapter.title,
+        summary: chapter.summary,
+        keyPoints: chapter.keyPoints,
+        readerOutcome: chapter.readerOutcome,
+        estimatedWordCount: chapter.estimatedWordCount,
+        sections: chapter.sections,
+      }));
+      await tx.insert(outlineChapters).values(rows);
+    }
+
+    return { outlineId: created.id, version: nextVersion };
+  });
+}
+
+function outputChapterToDraft(chapter: OutlineChapterOutput): OutlineChapterDraft {
+  return {
+    title: chapter.title,
+    summary: chapter.summary || null,
+    keyPoints: chapter.keyPoints.length > 0 ? chapter.keyPoints : null,
+    readerOutcome: chapter.readerOutcome || null,
+    estimatedWordCount: Number.isFinite(chapter.estimatedWordCount)
+      ? Math.max(0, Math.round(chapter.estimatedWordCount))
+      : null,
+    sections: chapter.sections && chapter.sections.length > 0 ? chapter.sections : null,
+  };
+}
+
+function outputToDraft(output: OutlineOutput, generationId: string): OutlineDraft {
+  return {
+    source: "generated",
+    generationId,
+    introductionSummary: output.introduction.summary || null,
+    introductionHook: output.introduction.hook || null,
+    conclusionSummary: output.conclusion.summary || null,
+    conclusionCallToAction: output.conclusion.callToAction || null,
+    chapters: output.chapters.map(outputChapterToDraft),
+  };
+}
+
+/** Mark the outline drafted on the project; never rewinds an approval. */
+async function markOutlineDrafted(projectId: string, userId: string): Promise<void> {
+  const db = getDb();
+  await db
+    .update(projects)
+    .set({
+      outlineStatus: "draft",
+      outlineApprovedAt: null,
+      // A project with an outline is in the outline stage of its journey
+      // (until Phase 4 starts writing).
+      status: "outline",
+      updatedAt: new Date(),
+    })
+    .where(and(eq(projects.id, projectId), eq(projects.userId, userId)));
+}
+
+export async function generateOutlineForProject(projectId: string, userId: string) {
+  const loaded = await loadOwnedOrThrow(projectId, userId);
+  const prompt = buildOutlinePrompt(loaded);
+
+  const result = await runStructuredGeneration({
+    userId,
+    projectId,
+    kind: "outline",
+    promptVersion: OUTLINE_PROMPT_VERSION,
+    system: prompt.system,
+    user: prompt.user,
+    schema: outlineOutputSchema,
+  });
+
+  if (result.output.chapters.length === 0) {
+    throw new AiError("invalid-output", "Outline came back without chapters", {
+      retryable: true,
+    });
+  }
+
+  const { version } = await createOutlineVersion(
+    projectId,
+    userId,
+    outputToDraft(result.output, result.generationId),
+  );
+
+  await markOutlineDrafted(projectId, userId);
+  await advanceAiStage(loaded.project, "outline");
+  await syncProjectProgress(projectId, userId);
+  await recordAiActivity(
+    projectId,
+    userId,
+    "outline_generated",
+    `Generated outline v${version} for "${loaded.project.title}"`,
+    { version },
+  );
+
+  return { version, generationId: result.generationId };
+}
+
+function storedChapterToDraft(chapter: OutlineChapter): OutlineChapterDraft {
+  return {
+    title: chapter.title,
+    summary: chapter.summary,
+    keyPoints: chapter.keyPoints,
+    readerOutcome: chapter.readerOutcome,
+    estimatedWordCount: chapter.estimatedWordCount,
+    sections: chapter.sections,
+  };
+}
+
+/**
+ * Regenerate a single chapter. The result lands in a *new* version whose
+ * other chapters are copied verbatim from the current one — the author's
+ * approved or edited work on the rest of the outline is never touched.
+ */
+export async function regenerateOutlineChapter(
+  projectId: string,
+  userId: string,
+  chapterIndex: number,
+  instructions: string | null,
+) {
+  const loaded = await loadOwnedOrThrow(projectId, userId);
+  const current = await findCurrentOutline(projectId, userId);
+  if (!current || current.chapters.length === 0) {
+    throw new AiError("provider", "No outline to regenerate against");
+  }
+  if (chapterIndex < 0 || chapterIndex >= current.chapters.length) {
+    throw new AiError("provider", "Chapter index out of range");
+  }
+
+  const prompt = buildOutlineChapterPrompt({
+    project: loaded.project,
+    plan: loaded.plan,
+    chapters: loaded.chapters,
+    outlineChapters: current.chapters.map((chapter) => ({
+      title: chapter.title,
+      summary: chapter.summary ?? "",
+    })),
+    chapterIndex,
+    instructions,
+  });
+
+  const result = await runStructuredGeneration({
+    userId,
+    projectId,
+    kind: "outline-chapter",
+    promptVersion: OUTLINE_CHAPTER_PROMPT_VERSION,
+    system: prompt.system,
+    user: prompt.user,
+    schema: outlineChapterRegenOutputSchema,
+  });
+
+  const chapters = current.chapters.map((chapter, index) =>
+    index === chapterIndex
+      ? outputChapterToDraft(result.output.chapter)
+      : storedChapterToDraft(chapter),
+  );
+
+  const { version } = await createOutlineVersion(projectId, userId, {
+    source: "generated",
+    generationId: result.generationId,
+    introductionSummary: current.outline.introductionSummary,
+    introductionHook: current.outline.introductionHook,
+    conclusionSummary: current.outline.conclusionSummary,
+    conclusionCallToAction: current.outline.conclusionCallToAction,
+    chapters,
+  });
+
+  await markOutlineDrafted(projectId, userId);
+  await syncProjectProgress(projectId, userId);
+  await recordAiActivity(
+    projectId,
+    userId,
+    "outline_generated",
+    `Regenerated chapter ${chapterIndex + 1} into outline v${version}`,
+    { version, chapter: chapterIndex + 1 },
+  );
+
+  return { version, generationId: result.generationId };
+}

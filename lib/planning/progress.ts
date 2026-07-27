@@ -9,10 +9,49 @@ import { PLANNING_STEPS, type PlanningStepKey } from "./steps";
  * 1. **Planning progress (0–100)** — how much of the planning workbook is
  *    done, weighted by section (this file's `calculatePlanningProgress`).
  * 2. **Overall project progress (0–100)** — how far the whole publishing
- *    journey has come. Planning is only the first quarter of that journey,
- *    so a fully completed plan yields 25, never 100.
+ *    journey has come. Phase 3 splits the journey's opening stretch into
+ *    planning (20 points), positioning + title selection (10 points), and
+ *    an approved outline (15 points): finishing all three lands at ≈45.
  */
-export const PLANNING_SHARE_OF_PROJECT = 0.25;
+export const PLANNING_SHARE_OF_PROJECT = 0.2;
+
+/** Overall points awarded for accepting a positioning recommendation. */
+export const POSITIONING_POINTS = 5;
+/** Overall points awarded for selecting a title. */
+export const TITLE_POINTS = 5;
+/** Overall points awarded once a draft outline exists. */
+export const OUTLINE_DRAFT_POINTS = 8;
+/** Overall points awarded once the outline is approved (replaces draft credit). */
+export const OUTLINE_APPROVED_POINTS = 15;
+
+/**
+ * The slice of a project's AI journey that feeds overall progress.
+ * Derived server-side from saved rows — never accepted from the client.
+ */
+export interface AiProgressState {
+  positioningAccepted: boolean;
+  titleSelected: boolean;
+  outlineStatus: "none" | "draft" | "approved";
+}
+
+export const EMPTY_AI_PROGRESS: AiProgressState = {
+  positioningAccepted: false,
+  titleSelected: false,
+  outlineStatus: "none",
+};
+
+/** Overall points (0–25) contributed by the AI positioning/title/outline stages. */
+export function calculateAiPoints(ai: AiProgressState): number {
+  const positioning = ai.positioningAccepted ? POSITIONING_POINTS : 0;
+  const title = ai.titleSelected ? TITLE_POINTS : 0;
+  const outline =
+    ai.outlineStatus === "approved"
+      ? OUTLINE_APPROVED_POINTS
+      : ai.outlineStatus === "draft"
+        ? OUTLINE_DRAFT_POINTS
+        : 0;
+  return positioning + title + outline;
+}
 
 /** Minimum number of chapters required before a plan may be completed. */
 export const MIN_CHAPTERS = 3;
@@ -117,11 +156,18 @@ export function calculatePlanningProgress(plan: PlanInput, chapters: ChaptersInp
 }
 
 /**
- * Overall project progress, 0–100. Planning contributes at most 25 so a
- * finished plan never presents the whole ebook as complete.
+ * Overall project progress, 0–100. Planning contributes at most 20 and the
+ * AI stages at most 25 more, so early milestones never present the whole
+ * ebook as complete. Callers without AI state (e.g. pure-planning paths)
+ * may omit it and get planning-only progress.
  */
-export function calculateProjectProgress(plan: PlanInput, chapters: ChaptersInput): number {
-  return Math.round(calculatePlanningProgress(plan, chapters) * PLANNING_SHARE_OF_PROJECT);
+export function calculateProjectProgress(
+  plan: PlanInput,
+  chapters: ChaptersInput,
+  ai: AiProgressState = EMPTY_AI_PROGRESS,
+): number {
+  const planningPoints = calculatePlanningProgress(plan, chapters) * PLANNING_SHARE_OF_PROJECT;
+  return Math.round(Math.min(planningPoints + calculateAiPoints(ai), 100));
 }
 
 /** Whether each step has met its *required* fields (not merely partial). */

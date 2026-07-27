@@ -11,8 +11,8 @@ import {
   type NewProjectActivity,
 } from "@/db/schema";
 import { getCurrentUserId } from "@/lib/auth/current-user";
-import { findOwnedProject, findOwnedProjectWithPlan } from "@/lib/db/projects";
-import { calculateProjectProgress } from "@/lib/planning/progress";
+import { findOwnedProject } from "@/lib/db/projects";
+import { syncProjectProgress } from "@/lib/db/progress";
 import { buildCopyTitle } from "@/lib/planning/copy-title";
 import {
   createProjectSchema,
@@ -30,17 +30,6 @@ import {
   NOT_FOUND_ERROR,
   type ActionResult,
 } from "./action-result";
-
-/** Recompute a project's stored progress from its saved plan. */
-async function syncProjectProgress(projectId: string, userId: string) {
-  const loaded = await findOwnedProjectWithPlan(projectId, userId);
-  if (!loaded) return;
-  const db = getDb();
-  await db
-    .update(projects)
-    .set({ progressPercentage: calculateProjectProgress(loaded.plan, loaded.chapters) })
-    .where(and(eq(projects.id, projectId), eq(projects.userId, userId)));
-}
 
 /** Record an activity entry. Never stores user prose — titles only. */
 async function recordActivity(entry: NewProjectActivity) {

@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { clerkMiddleware, createRouteMatcher } from "@clerk/nextjs/server";
 
-const isProtectedRoute = createRouteMatcher(["/dashboard(.*)"]);
+const isProtectedRoute = createRouteMatcher(["/dashboard(.*)", "/api/projects(.*)"]);
 
 /**
  * Hermetic end-to-end tests run without real Clerk credentials, so Clerk's
@@ -12,6 +12,10 @@ const isProtectedRoute = createRouteMatcher(["/dashboard(.*)"]);
  */
 function e2eMiddleware(req: NextRequest) {
   if (isProtectedRoute(req)) {
+    // APIs answer 401 JSON; pages redirect to sign-in, matching production.
+    if (req.nextUrl.pathname.startsWith("/api/")) {
+      return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
+    }
     return NextResponse.redirect(new URL("/sign-in", req.url));
   }
   return NextResponse.next();
