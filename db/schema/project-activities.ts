@@ -10,6 +10,15 @@ export const activityTypeEnum = pgEnum("activity_type", [
   "project_duplicated",
   "project_archived",
   "project_restored",
+  // Phase 3: AI workflow milestones.
+  "positioning_generated",
+  "positioning_accepted",
+  "titles_generated",
+  "title_selected",
+  "outline_generated",
+  "outline_edited",
+  "outline_restored",
+  "outline_approved",
 ]);
 
 /**

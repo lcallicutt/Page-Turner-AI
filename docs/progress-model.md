@@ -9,16 +9,28 @@ distinction is deliberate and enforced in code.
 | **Planning progress**        | 0–100 | How much of the planning workbook is done     | Computed on read (`calculatePlanningProgress`) |
 | **Overall project progress** | 0–100 | How far the whole publishing journey has come | Stored in `projects.progress_percentage`       |
 
-**Planning contributes 25% of the overall journey.** A perfectly completed
-book plan therefore shows:
+**Phase 3 split the opening stretch of the journey into planning (20 points)
+and the AI stages (up to 25 points):**
+
+| Milestone                              | Overall points                                        |
+| -------------------------------------- | ----------------------------------------------------- |
+| Planning workbook, weighted by section | up to **20** (`PLANNING_SHARE_OF_PROJECT` = 0.2)      |
+| Positioning recommendation accepted    | **+5** (`POSITIONING_POINTS`)                         |
+| Title selected                         | **+5** (`TITLE_POINTS`)                               |
+| Outline drafted                        | **+8** (`OUTLINE_DRAFT_POINTS`, replaced by approval) |
+| Outline approved                       | **+15** (`OUTLINE_APPROVED_POINTS`)                   |
+
+A perfectly completed plan with an accepted positioning, a selected title,
+and an approved outline therefore shows:
 
 - Planning progress: **100%**
-- Overall project progress: **25%**
+- Overall project progress: **≈45%**
 
-The remaining 75% is reserved for outlining, writing, editing, publishing, and
-launching in later phases. `calculateProjectProgress` multiplies planning
-progress by `PLANNING_SHARE_OF_PROJECT` (0.25), and a unit test asserts a
-finished plan never yields 100 overall.
+The remaining 55% is reserved for writing, editing, publishing, and
+launching in later phases. `calculateProjectProgress` sums planning points
+and `calculateAiPoints`, and unit tests assert both the 45% landmark and
+that early milestones never present the ebook as complete. Draft-outline
+credit (8) is _replaced_ by approval credit (15), not stacked.
 
 ## Section weights
 
@@ -67,8 +79,11 @@ users are never forced to fill in every field.
 
 ## Where progress is written
 
-`syncProgress` in `lib/actions/planning.ts` recomputes both numbers from the
-saved plan after every autosave, chapter save, and completion, then writes the
-overall figure to `projects.progress_percentage`. Because it reloads from the
-database rather than trusting the request body, a client cannot inflate its
-own progress.
+`syncProjectProgress` in `lib/db/progress.ts` is the single write path for
+`projects.progress_percentage`. It reloads the plan, chapters, accepted
+positioning, selected title, and outline status from the database after
+every autosave, chapter save, completion, and AI milestone — the request
+body is never trusted, so a client cannot inflate its own progress. The AI
+state that feeds it (`AiProgressState`) is likewise derived from saved rows:
+an accepted `positioning_recommendations` row, `projects.selected_title`,
+and `projects.outline_status`.

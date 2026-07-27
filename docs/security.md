@@ -9,7 +9,8 @@ name.
 Two layers protect application routes:
 
 1. **Middleware** (`middleware.ts`) runs `clerkMiddleware` and calls
-   `auth.protect()` for `/dashboard(.*)`, redirecting signed-out visitors.
+   `auth.protect()` for `/dashboard(.*)` and `/api/projects(.*)`,
+   redirecting signed-out visitors (pages) or returning 401 (APIs).
 2. **Per-request checks** — every protected page and every server action
    independently resolves the caller with `requireAuth()` /
    `getCurrentUserId()`. Middleware alone is never treated as sufficient.
@@ -100,6 +101,37 @@ Multi-table operations run inside `db.transaction`:
 - Project duplication (project + plan + chapters + activity)
 - Chapter plan replacement (delete + reinsert)
 - Planning completion (plan update + activity)
+
+## AI generation (Phase 3)
+
+The AI layer follows the same principles, plus a few of its own:
+
+- **Server-side only.** All provider calls happen in route handlers and
+  services; `ANTHROPIC_API_KEY` is validated by `getAiEnv()` on the server
+  and is never `NEXT_PUBLIC_`-prefixed or sent to the browser.
+- **Ownership before generation.** Every generation endpoint re-derives the
+  caller from the session and loads the project with the owned-row
+  predicate before building a prompt. A non-owner gets the same 404 as a
+  missing project. All AI feature tables carry `user_id` and every read is
+  owner-scoped (`lib/db/ai.ts`), verified by proxy-driver SQL tests and
+  real-database integration tests.
+- **Usage limits before spending.** `reserveUsageSlot` performs a guarded
+  atomic increment; the provider is only called after a slot is granted,
+  and concurrency cannot exceed the limit (docs/usage-limits.md). This also
+  acts as the rate limit on the expensive endpoints.
+- **Duplicate suppression.** A partial unique index rejects a second
+  in-flight generation of the same kind per project — double-clicks and
+  replayed requests cannot double-spend.
+- **Prompt injection.** User book content is sanitized, wrapped in
+  delimited data blocks in the user turn only, and covered by an explicit
+  guardrail; system prompts never contain user text, secrets, or business
+  logic (docs/ai-prompts.md).
+- **Provider errors are opaque.** Raw provider exceptions are mapped to an
+  internal code; clients only ever see our fixed messages, and the audit
+  trail stores the code — never the provider's message.
+- **Private content stays out of logs and history.** `ai_generations` is
+  metadata-only; generation logging records error names/codes; prompts and
+  outputs are never logged.
 
 ## Transport and headers
 

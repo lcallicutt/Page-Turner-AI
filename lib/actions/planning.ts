@@ -1,16 +1,13 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { getDb } from "@/lib/db";
 import { bookPlans, chapterPlanItems, projectActivities, projects } from "@/db/schema";
 import { getCurrentUserId } from "@/lib/auth/current-user";
 import { findOwnedProject, findOwnedProjectWithPlan } from "@/lib/db/projects";
-import {
-  calculatePlanningProgress,
-  calculateProjectProgress,
-  canCompletePlanning,
-} from "@/lib/planning/progress";
+import { syncProjectProgress } from "@/lib/db/progress";
+import { calculatePlanningProgress, canCompletePlanning } from "@/lib/planning/progress";
 import { getStep, isPlanningStepKey, type PlanningStepKey } from "@/lib/planning/steps";
 import {
   chapterPlanSchema,
@@ -35,33 +32,16 @@ export type SaveResult = {
 };
 
 /**
- * Recompute and persist progress from the plan's actual contents.
- *
- * Progress is always derived server-side from saved data — never taken from
- * the client and never inferred from which route the user is on.
+ * Recompute and persist progress from the plan's actual contents. Delegates
+ * to the shared sync in lib/db/progress.ts, which also folds in the AI
+ * stages (positioning, title, outline) added in Phase 3.
  */
 async function syncProgress(
   projectId: string,
   userId: string,
-  currentStage?: PlanningStepKey,
+  furthestStage?: PlanningStepKey,
 ): Promise<{ planningProgress: number; projectProgress: number }> {
-  const loaded = await findOwnedProjectWithPlan(projectId, userId);
-  if (!loaded) return { planningProgress: 0, projectProgress: 0 };
-
-  const planningProgress = calculatePlanningProgress(loaded.plan, loaded.chapters);
-  const projectProgress = calculateProjectProgress(loaded.plan, loaded.chapters);
-
-  const db = getDb();
-  await db
-    .update(projects)
-    .set({
-      progressPercentage: projectProgress,
-      ...(currentStage ? { currentStage } : {}),
-      updatedAt: new Date(),
-    })
-    .where(and(eq(projects.id, projectId), eq(projects.userId, userId)));
-
-  return { planningProgress, projectProgress };
+  return syncProjectProgress(projectId, userId, furthestStage);
 }
 
 /**
@@ -174,33 +154,12 @@ export async function saveChapterPlanAction(input: unknown): Promise<ActionResul
   }
 }
 
-/** Record which step the user is on, without touching their answers. */
-export async function setCurrentStageAction(input: {
-  projectId: string;
-  step: string;
-}): Promise<ActionResult> {
-  const userId = await getCurrentUserId();
-  if (!userId) return failure("You need to be signed in to do that.");
-  if (!isPlanningStepKey(input.step)) return failure(GENERIC_ERROR);
-
-  try {
-    const project = await findOwnedProject(input.projectId, userId);
-    if (!project) return failure(NOT_FOUND_ERROR);
-
-    const db = getDb();
-    await db
-      .update(projects)
-      .set({ currentStage: input.step, lastOpenedAt: new Date() })
-      .where(and(eq(projects.id, input.projectId), eq(projects.userId, userId)));
-
-    return success(undefined);
-  } catch (error) {
-    logSafely("set-current-stage", error);
-    return failure(GENERIC_ERROR);
-  }
-}
-
-/** Mark a step complete in the activity feed (idempotent per visit). */
+/**
+ * Add a "step completed" entry to the activity feed.
+ *
+ * Idempotent per step: continuing through the same step repeatedly (or
+ * revisiting it later) must not fill the feed with duplicates.
+ */
 export async function recordStepCompletedAction(input: {
   projectId: string;
   step: string;
@@ -214,6 +173,21 @@ export async function recordStepCompletedAction(input: {
     if (!project) return failure(NOT_FOUND_ERROR);
 
     const db = getDb();
+    const [existing] = await db
+      .select({ id: projectActivities.id })
+      .from(projectActivities)
+      .where(
+        and(
+          eq(projectActivities.projectId, input.projectId),
+          eq(projectActivities.userId, userId),
+          eq(projectActivities.activityType, "planning_step_completed"),
+          sql`${projectActivities.metadata}->>'step' = ${input.step}`,
+        ),
+      )
+      .limit(1);
+
+    if (existing) return success(undefined);
+
     await db.insert(projectActivities).values({
       projectId: input.projectId,
       userId,
@@ -247,6 +221,18 @@ export async function completePlanningAction(
   try {
     const loaded = await findOwnedProjectWithPlan(projectId, userId);
     if (!loaded) return failure(NOT_FOUND_ERROR);
+
+    // Already complete: report success without writing a duplicate activity
+    // entry or moving the original completion timestamp. The stored project
+    // progress reflects AI stages too, so report it rather than recomputing
+    // a planning-only figure.
+    if (loaded.plan?.planningCompletedAt) {
+      return success({
+        planningProgress: calculatePlanningProgress(loaded.plan, loaded.chapters),
+        projectProgress: loaded.project.progressPercentage,
+        savedAt: loaded.plan.planningCompletedAt.toISOString(),
+      });
+    }
 
     if (!canCompletePlanning(loaded.plan, loaded.chapters)) {
       return failure(

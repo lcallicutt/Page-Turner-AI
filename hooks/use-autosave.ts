@@ -20,10 +20,13 @@ type UseAutosaveOptions<T> = {
  *
  * Behaviour worth knowing:
  * - Saves only when values actually change, so idle editing never hits the DB.
- * - A save in flight defers the next one rather than racing it, which keeps
- *   writes ordered and bounds request volume.
- * - `beforeunload` warns when unsaved work exists, so closing the tab mid-edit
- *   cannot silently discard answers.
+ * - **Every** save — debounced or explicit — goes through one promise chain.
+ *   Two writes can therefore never overlap, which matters because some saves
+ *   (the chapter plan) replace rows rather than patching them.
+ * - Pending work is flushed on unmount, so client-side navigation (a step
+ *   link in the sidebar) cannot discard an edit made inside the debounce
+ *   window. `beforeunload` covers the close-the-tab case, which client-side
+ *   navigation does not trigger.
  */
 export function useAutosave<T>({
   values,
@@ -36,51 +39,56 @@ export function useAutosave<T>({
 
   const serialized = React.useMemo(() => JSON.stringify(values), [values]);
   const lastSavedRef = React.useRef<string>(serialized);
-  const savingRef = React.useRef(false);
-  const pendingRef = React.useRef(false);
+
   const valuesRef = React.useRef(values);
   valuesRef.current = values;
+  const onSaveRef = React.useRef(onSave);
+  onSaveRef.current = onSave;
 
-  const flush = React.useCallback(async () => {
-    if (savingRef.current) {
-      // Another save is running; let it finish and re-run afterwards.
-      pendingRef.current = true;
-      return;
-    }
+  /** Tail of the save queue. Every save awaits the previous one. */
+  const queueRef = React.useRef<Promise<boolean>>(Promise.resolve(true));
 
-    const snapshot = JSON.stringify(valuesRef.current);
-    if (snapshot === lastSavedRef.current) return;
+  /**
+   * Queue a save. Because each call chains onto the previous one, a save
+   * triggered while another is in flight waits rather than racing it — and by
+   * the time it runs it re-reads the latest values, so it either persists
+   * newer edits or finds nothing to do.
+   */
+  const enqueueSave = React.useCallback((): Promise<boolean> => {
+    const run = queueRef.current.then(async (): Promise<boolean> => {
+      const snapshot = JSON.stringify(valuesRef.current);
+      if (snapshot === lastSavedRef.current) return true;
 
-    savingRef.current = true;
-    setStatus("saving");
-    try {
-      const ok = await onSave(valuesRef.current);
-      if (ok) {
-        lastSavedRef.current = snapshot;
-        setStatus("saved");
-        setLastSavedAt(new Date());
-      } else {
+      setStatus("saving");
+      try {
+        const ok = await onSaveRef.current(valuesRef.current);
+        if (ok) {
+          lastSavedRef.current = snapshot;
+          setStatus("saved");
+          setLastSavedAt(new Date());
+          return true;
+        }
         setStatus("error");
+        return false;
+      } catch {
+        setStatus("error");
+        return false;
       }
-    } catch {
-      setStatus("error");
-    } finally {
-      savingRef.current = false;
-      if (pendingRef.current) {
-        pendingRef.current = false;
-        void flush();
-      }
-    }
-  }, [onSave]);
+    });
+
+    // Keep the chain alive even if this link rejects.
+    queueRef.current = run.catch(() => true);
+    return run;
+  }, []);
 
   React.useEffect(() => {
     if (!enabled) return;
     if (serialized === lastSavedRef.current) return;
 
     setStatus("unsaved");
-    const timer = setTimeout(() => void flush(), debounceMs);
+    const timer = setTimeout(() => void enqueueSave(), debounceMs);
     return () => clearTimeout(timer);
-  }, [serialized, enabled, debounceMs, flush]);
+  }, [serialized, enabled, debounceMs, enqueueSave]);
 
   const hasUnsavedChanges = serialized !== lastSavedRef.current;
 
@@ -94,27 +102,18 @@ export function useAutosave<T>({
     return () => window.removeEventListener("beforeunload", handler);
   }, [hasUnsavedChanges]);
 
-  /** Save immediately (Save & Continue / Save & Exit). */
-  const saveNow = React.useCallback(async () => {
-    const snapshot = JSON.stringify(valuesRef.current);
-    if (snapshot === lastSavedRef.current) return true;
-
-    setStatus("saving");
-    try {
-      const ok = await onSave(valuesRef.current);
-      if (ok) {
-        lastSavedRef.current = snapshot;
-        setStatus("saved");
-        setLastSavedAt(new Date());
-        return true;
+  // Flush on unmount. Clearing the debounce timer without this would silently
+  // drop the last edit whenever the user navigates within the app.
+  React.useEffect(() => {
+    return () => {
+      if (JSON.stringify(valuesRef.current) !== lastSavedRef.current) {
+        void enqueueSave();
       }
-      setStatus("error");
-      return false;
-    } catch {
-      setStatus("error");
-      return false;
-    }
-  }, [onSave]);
+    };
+  }, [enqueueSave]);
+
+  /** Save immediately and report success (Save & continue / exit / back). */
+  const saveNow = React.useCallback(() => enqueueSave(), [enqueueSave]);
 
   return { status, lastSavedAt, hasUnsavedChanges, saveNow };
 }

@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { getDb } from "@/lib/db";
 import {
   bookPlans,
@@ -12,6 +12,7 @@ import {
 } from "@/db/schema";
 import { getCurrentUserId } from "@/lib/auth/current-user";
 import { findOwnedProject } from "@/lib/db/projects";
+import { syncProjectProgress } from "@/lib/db/progress";
 import { buildCopyTitle } from "@/lib/planning/copy-title";
 import {
   createProjectSchema,
@@ -45,7 +46,7 @@ export async function createProjectAction(
   const parsed = createProjectSchema.safeParse(input);
   if (!parsed.success) return fromZodError(parsed.error);
 
-  const { title, internalDescription, bookType, status } = parsed.data;
+  const { title, internalDescription, bookType } = parsed.data;
 
   try {
     const db = getDb();
@@ -57,7 +58,8 @@ export async function createProjectAction(
           title,
           internalDescription: internalDescription || null,
           bookType,
-          status,
+          // Lifecycle status is server-owned; every project starts here.
+          status: "planning",
           currentStage: "book-vision",
           progressPercentage: 0,
           lastOpenedAt: new Date(),
@@ -92,7 +94,7 @@ export async function updateProjectAction(input: unknown): Promise<ActionResult>
   const parsed = updateProjectSchema.safeParse(input);
   if (!parsed.success) return fromZodError(parsed.error);
 
-  const { projectId, title, internalDescription, bookType, status } = parsed.data;
+  const { projectId, title, internalDescription, bookType } = parsed.data;
 
   try {
     const existing = await findOwnedProject(projectId, userId);
@@ -109,7 +111,6 @@ export async function updateProjectAction(input: unknown): Promise<ActionResult>
           ? { internalDescription: internalDescription || null }
           : {}),
         ...(bookType !== undefined ? { bookType } : {}),
-        ...(status !== undefined ? { status } : {}),
         updatedAt: new Date(),
       })
       .where(and(eq(projects.id, projectId), eq(projects.userId, userId)));
@@ -148,11 +149,14 @@ export async function archiveProjectAction(input: unknown): Promise<ActionResult
     const db = getDb();
     const isArchiving = existing.archivedAt === null;
 
+    // `archived_at` is the single source of truth for archived state. Leaving
+    // `status` untouched means restoring returns the project to whatever
+    // lifecycle stage it was actually in, rather than resetting it to
+    // "planning".
     await db
       .update(projects)
       .set({
         archivedAt: isArchiving ? new Date() : null,
-        status: isArchiving ? "archived" : "planning",
         updatedAt: new Date(),
       })
       .where(and(eq(projects.id, projectId), eq(projects.userId, userId)));
@@ -238,7 +242,10 @@ export async function duplicateProjectAction(
           bookType: source.bookType,
           status: "planning",
           currentStage: source.currentStage,
-          progressPercentage: source.progressPercentage,
+          // Progress is recomputed below from the copy's own plan — carrying
+          // the source's number over would misreport the duplicate until its
+          // first save, since completion is reset on the copy.
+          progressPercentage: 0,
           lastOpenedAt: new Date(),
         })
         .returning({ id: projects.id });
@@ -304,23 +311,13 @@ export async function duplicateProjectAction(
       return copy.id;
     });
 
+    // Derive the copy's progress from its own (completion-reset) plan.
+    await syncProjectProgress(newProjectId, userId);
+
     revalidatePath("/dashboard/projects");
     return success({ projectId: newProjectId });
   } catch (error) {
     logSafely("duplicate-project", error);
     return failure(GENERIC_ERROR);
-  }
-}
-
-/** Touch `last_opened_at` when a project is opened. Best-effort only. */
-export async function touchProjectOpened(projectId: string, userId: string) {
-  try {
-    const db = getDb();
-    await db
-      .update(projects)
-      .set({ lastOpenedAt: sql`now()` })
-      .where(and(eq(projects.id, projectId), eq(projects.userId, userId)));
-  } catch (error) {
-    logSafely("touch-project", error);
   }
 }

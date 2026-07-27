@@ -12,13 +12,18 @@ codebase is built on (see `docs/architecture.md`).
   route handler that reads a user id, email, or `clerk_user_id` from request
   body, query params, headers, or form fields to scope data.
 - **Every data query must be scoped to the authenticated user.** Reads and
-  writes to `projects`, `user_access`, and `resource_progress` must filter by
-  the current user's internal `users.id`. Flag any unscoped `select`,
-  `update`, or `delete` on user-owned tables.
-- **Protected routes stay protected.** `/dashboard(.*)` is guarded in
-  `middleware.ts`. Flag changes that narrow the matcher, remove
-  `auth.protect()`, or add authenticated app pages outside `/dashboard`
-  without an equivalent server-side guard.
+  writes to `projects`, `user_access`, `resource_progress`, `book_plans`,
+  `chapter_plan_items`, and every AI table (`ai_generations`,
+  `ai_usage_periods`, `positioning_recommendations`, `title_options`,
+  `outlines`, `outline_chapters`) must filter by the current user's internal
+  `users.id`. Flag any unscoped `select`, `update`, or `delete` on
+  user-owned tables.
+- **Protected routes stay protected.** `/dashboard(.*)` and
+  `/api/projects(.*)` are guarded in `middleware.ts`, and every page,
+  action, and route handler re-checks auth + ownership itself. Flag changes
+  that narrow the matcher, remove `auth.protect()`, or add authenticated
+  app pages/APIs outside those prefixes without an equivalent server-side
+  guard.
 - **The `E2E_TESTING` bypass is test-only.** Flag any use of the
   `E2E_TESTING` env var, or the redirect-only middleware branch, in
   production code paths or any non-test config.
@@ -53,7 +58,13 @@ codebase is built on (see `docs/architecture.md`).
 - **Never edit an applied migration.** Schema changes go through
   `db/schema/*` followed by a newly generated migration in `db/migrations/`.
   Flag hand-edits to existing migration SQL, or schema changes with no
-  accompanying new migration.
+  accompanying new migration. This includes data backfills: a backfill added
+  to an already-applied migration never runs on the databases that need it,
+  so it belongs in a new migration.
+- **Transactions require the WebSocket driver.** `lib/db/index.ts` must keep
+  using `drizzle-orm/neon-serverless` + `Pool`. Flag any switch to
+  `drizzle-orm/neon-http`, which throws on `db.transaction`, and flag new
+  multi-statement writes that should be transactional but are not.
 - Preserve constraints: unique `clerk_user_id`; one `user_access` row per
   user; unique (`user_id`, `resource_key`) on `resource_progress`; FK cascade
   deletes. Flag changes that drop these without justification.
@@ -66,11 +77,32 @@ codebase is built on (see `docs/architecture.md`).
   Zod before use; reuse schemas in `lib/validations/`. Flag unvalidated use
   of request/form input.
 
-## Scope discipline (Phase 1)
+## AI generation (Phase 3)
 
-- Stripe and AI-provider (Anthropic) code are intentionally absent in this
-  phase. Flag additions of payment or AI-generation logic here — they belong
-  in later phases.
+- **All provider calls stay server-side.** `ANTHROPIC_API_KEY` and the
+  Anthropic SDK may only appear in server modules (`lib/ai/*`, route
+  handlers). Flag any AI/provider import or key reference in a
+  `"use client"` file or `NEXT_PUBLIC_` variable.
+- **Every generation goes through the gateway.** New AI calls must use
+  `runStructuredGeneration` (audit row, duplicate lock, usage slot) — flag
+  direct provider/client instantiation outside `lib/ai/providers/*`.
+- **User content is data, not instructions.** Prompt templates must keep
+  user-authored text inside sanitized `userDataBlock`s in the user turn.
+  Flag user content concatenated into system prompts, unsanitized
+  interpolation into prompts, or secrets/config passed into prompt text.
+- **Usage limits and ownership come first.** Flag generation paths that
+  skip `reserveUsageSlot`, skip the owned-project lookup, or trust a
+  client-supplied user/project relationship.
+- **No raw provider errors or book content in logs, history, or client
+  responses.** `ai_generations` stores metadata only; clients get the fixed
+  `AI_USER_MESSAGES` strings.
+- **Prompt template changes need a version bump** (`*_PROMPT_VERSION`).
+
+## Scope discipline
+
+- Stripe/payment code is intentionally absent until the payments phase —
+  flag additions of billing logic. AI-generation logic is in scope as of
+  Phase 3, but only within the `lib/ai/*` architecture above.
 
 ## Style
 

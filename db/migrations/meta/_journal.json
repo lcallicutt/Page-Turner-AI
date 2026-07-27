@@ -15,6 +15,27 @@
       "when": 1785090060495,
       "tag": "0001_stormy_zeigeist",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1785123301559,
+      "tag": "0002_cooing_paladin",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1785123883538,
+      "tag": "0003_rich_bucky",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1785123883539,
+      "tag": "0004_archived_at_backfill",
+      "breakpoints": true
     }
   ]
 }

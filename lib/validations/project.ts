@@ -46,6 +46,12 @@ export const projectTitleSchema = z
 
 export const projectIdSchema = z.uuid("That project could not be found.");
 
+/**
+ * Lifecycle `status` is deliberately absent from both schemas. It is owned by
+ * the server: creation always starts a project in `planning`, and archiving
+ * is the only action that changes lifecycle state. Accepting it from the
+ * client would let a project's status drift out of step with `archived_at`.
+ */
 export const createProjectSchema = z.object({
   title: projectTitleSchema,
   internalDescription: z
@@ -55,7 +61,6 @@ export const createProjectSchema = z.object({
     .optional()
     .or(z.literal("")),
   bookType: bookTypeSchema,
-  status: projectStatusSchema.default("planning"),
 });
 
 export const updateProjectSchema = z.object({
@@ -63,7 +68,6 @@ export const updateProjectSchema = z.object({
   title: projectTitleSchema.optional(),
   internalDescription: z.string().trim().max(LIMITS.description).optional().or(z.literal("")),
   bookType: bookTypeSchema.optional(),
-  status: projectStatusSchema.optional(),
 });
 
 export const projectActionSchema = z.object({ projectId: projectIdSchema });

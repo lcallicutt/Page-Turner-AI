@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowRight, Check, Circle, Settings } from "lucide-react";
+import { ArrowRight, Check, Circle, History, Settings, Sparkles } from "lucide-react";
 
 import { requireAuth } from "@/lib/auth/require-user";
 import { getCurrentUserId } from "@/lib/auth/current-user";
-import { findOwnedProjectWithPlan } from "@/lib/db/projects";
-import { touchProjectOpened } from "@/lib/actions/projects";
+import { findOwnedProjectWithPlan, touchProjectOpened } from "@/lib/db/projects";
+import { findAcceptedPositioning } from "@/lib/db/ai";
 import { calculatePlanningProgress, getStepRequirements } from "@/lib/planning/progress";
 import { PLANNING_STEPS } from "@/lib/planning/steps";
 import { BOOK_TYPES, PROJECT_STATUSES } from "@/lib/validations/project";
@@ -50,6 +50,29 @@ export default async function ProjectOverviewPage({
   const requirements = getStepRequirements(plan, chapters);
   const nextStep = PLANNING_STEPS.find((step) => !requirements[step.key]) ?? PLANNING_STEPS[0];
 
+  const acceptedPositioning = await findAcceptedPositioning(projectId, userId);
+  const aiSteps = [
+    {
+      href: `/dashboard/projects/${projectId}/ai-positioning`,
+      title: "AI Positioning",
+      done: acceptedPositioning !== null,
+      doneLabel: "Accepted",
+    },
+    {
+      href: `/dashboard/projects/${projectId}/titles`,
+      title: "Title Generator",
+      done: project.selectedTitle !== null,
+      doneLabel: "Selected",
+    },
+    {
+      href: `/dashboard/projects/${projectId}/outline`,
+      title: "Outline Builder",
+      done: project.outlineStatus === "approved",
+      doneLabel: "Approved",
+      inProgress: project.outlineStatus === "draft",
+    },
+  ];
+
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-6">
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
@@ -80,8 +103,8 @@ export default async function ProjectOverviewPage({
             <h2 className="text-lg">Planning progress</h2>
           </CardTitle>
           <CardDescription>
-            {planningProgress}% of your book plan is complete. Planning is the first quarter of
-            the full publishing journey.
+            {planningProgress}% of your book plan is complete. Planning is the opening stretch
+            of the full publishing journey — the AI tools below build on it.
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-6">
@@ -138,6 +161,55 @@ export default async function ProjectOverviewPage({
               <Link href={`/dashboard/projects/${projectId}/summary`}>View plan summary</Link>
             </Button>
           </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <CardTitle asChild>
+              <h2 className="text-lg">AI tools</h2>
+            </CardTitle>
+            <Button variant="ghost" size="sm" asChild>
+              <Link href={`/dashboard/projects/${projectId}/generations`}>
+                <History className="size-4" aria-hidden="true" />
+                Generation history
+              </Link>
+            </Button>
+          </div>
+          <CardDescription>
+            Sharpen your positioning, choose a title, and build your outline — each tool works
+            from the plan you&apos;ve already written.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <ol className="flex flex-col gap-1">
+            {aiSteps.map((step) => (
+              <li key={step.href}>
+                <Link
+                  href={step.href}
+                  className="hover:bg-accent/50 flex items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors"
+                >
+                  {step.done ? (
+                    <Check className="text-primary size-4 shrink-0" aria-hidden="true" />
+                  ) : (
+                    <Sparkles
+                      className="text-muted-foreground size-4 shrink-0"
+                      aria-hidden="true"
+                    />
+                  )}
+                  <span className="flex-1">{step.title}</span>
+                  <span className="text-muted-foreground text-xs">
+                    {step.done
+                      ? step.doneLabel
+                      : "inProgress" in step && step.inProgress
+                        ? "Draft"
+                        : "Not started"}
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ol>
         </CardContent>
       </Card>
     </div>

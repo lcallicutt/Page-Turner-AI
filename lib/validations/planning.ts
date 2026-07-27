@@ -57,6 +57,10 @@ export const bookVisionDraftSchema = z.object({
 });
 
 export const bookVisionCompleteSchema = bookVisionDraftSchema.extend({
+  // The form marks the working title required, so completion must enforce it
+  // too — otherwise a cleared title would silently pass validation and leave
+  // the project named whatever it was before.
+  workingTitle: projectTitleSchema,
   whyWriting: longText.min(1, "Share what motivated you to write this book."),
   readerTransformation: longText.min(1, "Describe the change your reader should experience."),
   primaryProblem: longText.min(1, "Name the main problem your book solves."),

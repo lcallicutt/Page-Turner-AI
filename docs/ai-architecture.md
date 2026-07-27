@@ -1,0 +1,158 @@
+# AI Architecture
+
+Phase 3 adds AI generation (positioning, titles, outlines) behind a single
+provider abstraction. This document explains the layers and the invariants
+each one owns.
+
+## Layers
+
+```
+UI (pages + client components)
+  │  fetch POST /api/projects/[id]/ai/*        server actions (decisions/edits)
+  ▼
+Route handlers (app/api/projects/[projectId]/ai/*)
+  │  auth → ownership → safe error mapping
+  ▼
+Feature flows (lib/ai/features.ts)
+  │  load owned data → build versioned prompt → persist results
+  ▼
+Generation gateway (lib/ai/generation-service.ts)
+  │  audit row (duplicate lock) → usage slot → provider → finalize
+  ▼
+Provider abstraction (lib/ai/provider.ts, lib/ai/types.ts)
+  ├── AnthropicProvider (lib/ai/providers/anthropic.ts)
+  └── MockProvider      (lib/ai/providers/mock.ts)
+```
+
+## Provider abstraction
+
+Every AI feature is a **structured generation**: a versioned prompt goes in,
+a Zod-validated object comes out. `AiProvider` has exactly one method,
+`generateStructured`, so swapping vendors — or swapping in the test mock —
+touches nothing above the provider layer.
+
+- **Selection** — `AI_PROVIDER=anthropic|mock` (validated in `lib/env.ts`,
+  resolved lazily by `getAiProvider()`).
+- **Anthropic** — official TypeScript SDK, `client.messages.parse()` with
+  `output_config.format` built by `zodOutputFormat`, so the response is
+  parsed and schema-validated by the SDK. Model, max tokens, and timeout
+  come from env (`ANTHROPIC_MODEL`, default `claude-opus-5`).
+- **Mock** — deterministic offline outputs validated against the _same_
+  schemas production uses. The default automated test suite makes **no real
+  API calls**; schema drift breaks tests, not production.
+
+## The generation gateway
+
+`runStructuredGeneration` is the only path to a provider. In order:
+
+0. **Reap** — any generation of this kind left `pending` by a crashed
+   process, older than a full request timeout plus a margin, is marked
+   failed and its usage slot returned (credited to the month it was taken
+   in). Without this the duplicate lock below becomes permanent: the
+   project would answer 409 forever with no in-app way to recover.
+1. **Audit row** — inserts a `pending` row into `ai_generations`. A partial
+   unique index (`project_id, kind` where `status = 'pending'`) makes the
+   insert double as a duplicate-submission lock: a second click while a
+   generation is in flight fails cleanly with a 409.
+2. **Usage slot** — `reserveUsageSlot` (see docs/usage-limits.md) performs a
+   guarded atomic increment; concurrent requests can never exceed the
+   monthly limit.
+3. **Provider call** — with the request's Zod schema.
+4. **Persist** — the caller's `persist` step validates the output and writes
+   the rows the author asked for. This runs _inside_ the gateway on
+   purpose: a result that turns out to be unusable (an outline with no
+   chapters, a write that fails) must not leave the audit row reading
+   "succeeded" while the author is charged for output they never received.
+5. **Finalize** — success records model and token counts; a failure records
+   our internal error code (never a raw provider message).
+
+The usage slot is refunded only when **nothing was delivered**. Once
+`persist` has resolved the author owns the generated content, so a later
+failure (the finalize write, say) records the failure without refunding —
+refunding there would hand out a free generation and leave usage history
+disagreeing with what is actually stored.
+
+## Error taxonomy
+
+Provider exceptions are mapped (most-specific first) onto `AiError` codes:
+`configuration`, `rate-limited`, `timeout`, `overloaded`, `refusal`,
+`invalid-output`, `provider`, `usage-limit`, `duplicate-request`. Clients
+only ever see the fixed user-facing message for the code
+(`AI_USER_MESSAGES`); raw provider errors never leave the AI layer, and
+logs record error names/codes only.
+
+## Route handlers vs server actions
+
+- **Generation** (expensive, provider-calling) goes through POST route
+  handlers under `/api/projects/[projectId]/ai/*`. The middleware protects
+  the `/api/projects` namespace, and each handler re-derives the user from
+  the session and re-checks project ownership before any work.
+- **Decisions and edits** (accept positioning, select title, save/restore/
+  approve outline) are server actions in `lib/actions/ai.ts` — they follow
+  the same ActionResult, Zod-validation, and ownership patterns as Phase 2.
+
+## Outline versioning
+
+Outlines are stored as versions (`outlines` + `outline_chapters`):
+
+- **Generate** and **restore** always append a new version and move the
+  `is_current` flag. Old versions are never mutated or deleted.
+- **Manual edits** collapse into a single _working copy_: the first edit
+  after a generated/restored version snapshots a new `edited` version;
+  subsequent autosaves update that working copy in place. Version history
+  therefore stays meaningful (generations + restore points + edit spans)
+  instead of one version per keystroke burst.
+- **Chapter regeneration** builds a new version by copying every other
+  chapter verbatim — approved or hand-edited work is never touched by a
+  regeneration of a different chapter. The copy is taken from a **fresh
+  read at persist time**, not from the snapshot read before the model call:
+  generation takes seconds, and an autosave landing in that window would
+  otherwise be silently reverted. Comparing outline ids would not be
+  enough, because an autosave into an existing working copy rewrites its
+  content in place and keeps the same id.
+- **Approval** stamps `outline_status = approved` on the project; editing
+  or restoring afterwards moves it back to `draft` because approval always
+  refers to a specific outline state.
+
+### Concurrency
+
+Saving is optimistic-concurrency controlled. The editor sends the id of the
+version it is writing to, and the whole read-decide-write runs in one
+transaction that locks the project row first.
+
+That id is **not fixed for the life of the editor**. The first edit to a
+generated or restored outline snapshots a new working-copy version, so the
+save returns the id that is current afterwards and the editor sends that one
+next time. Without it, every save after the first would be rejected as its
+own stale write — which is exactly what "stale" must never mean.
+
+Every writer takes the same project-row lock: saving, restoring, approving,
+and `createOutlineVersion` (so generation serializes against saves too).
+With that in place the guard closes these races:
+
+- A late autosave from an editor that has since been replaced — the author
+  hit "generate new outline", or restored a version — carries an id that is
+  no longer current and is discarded rather than overwriting the new
+  content. The client is told the save was superseded, reports it as a
+  failed save (so the hook does not mark unsaved work as saved), stops
+  autosaving, and reloads.
+- An approval landing in another tab can no longer slip between reading
+  `outline_status` and writing, which would have rewritten the approved
+  snapshot in place.
+
+As defence in depth, the in-place rewrite itself only matches a row that is
+still `is_current` and still `source = 'edited'`, so a generated or restored
+version that history points at can never be mutated.
+
+## What is stored where
+
+| Data                                                                | Table                          | Notes                                                                 |
+| ------------------------------------------------------------------- | ------------------------------ | --------------------------------------------------------------------- |
+| Request metadata (kind, status, prompt version, tokens, error code) | `ai_generations`               | Never stores prompts or outputs                                       |
+| Positioning results                                                 | `positioning_recommendations`  | Full structured output as jsonb; `accepted_at` marks the accepted one |
+| Title options                                                       | `title_options`                | One row per option; `selected_at` marks the choice                    |
+| Outline versions                                                    | `outlines`, `outline_chapters` | Append-only versioning                                                |
+| Monthly usage                                                       | `ai_usage_periods`             | See docs/usage-limits.md                                              |
+
+Prompt-injection defences are documented in docs/ai-prompts.md; security
+properties in docs/security.md.

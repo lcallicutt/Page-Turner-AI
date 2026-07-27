@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 
 import { requireAuth } from "@/lib/auth/require-user";
 import { getCurrentUserId } from "@/lib/auth/current-user";
-import { getBestPlanningProgress } from "@/lib/db/queries";
+import { getLatestPlanningProgress } from "@/lib/db/queries";
 import { logSafely } from "@/lib/actions/action-result";
 import { PLANNING_WORKBOOK_KEY, resources } from "@/lib/resources";
 import { ResourceCard } from "@/components/dashboard/resource-card";
@@ -20,7 +20,7 @@ export default async function ResourcesPage() {
   let workbookProgress = 0;
   if (userId) {
     try {
-      workbookProgress = await getBestPlanningProgress(userId);
+      workbookProgress = await getLatestPlanningProgress(userId);
     } catch (error) {
       logSafely("resource-vault", error);
     }
@@ -48,7 +48,7 @@ export default async function ResourcesPage() {
                   isWorkbook
                     ? workbookProgress === 0
                       ? "Not started"
-                      : `${workbookProgress}% complete`
+                      : `Latest book ${workbookProgress}% planned`
                     : undefined
                 }
               />
