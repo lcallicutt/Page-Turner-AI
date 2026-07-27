@@ -15,6 +15,7 @@ one-time purchase.
 - **Tailwind CSS 4** + **shadcn/ui**
 - **Neon PostgreSQL** + **Drizzle ORM**
 - **Clerk** authentication
+- **Anthropic Claude** for AI positioning, titles, and outlines (mockable via `AI_PROVIDER=mock`)
 - **Zod** validation, **React Hook Form**
 - **Vitest** (unit) + **Playwright** (e2e)
 - **ESLint** + **Prettier**
@@ -29,8 +30,9 @@ See `docs/architecture.md` for the full picture.
 npm install
 
 # 2. Configure environment
-cp .env.example .env.local   # then fill in Clerk + Neon values
+cp .env.example .env.local   # then fill in Clerk + Neon (+ Anthropic) values
                              # see docs/environment-variables.md
+                             # tip: AI_PROVIDER=mock needs no Anthropic key
 
 # 3. Apply database migrations
 npm run db:migrate
@@ -64,6 +66,10 @@ npm run dev                  # http://localhost:3000
 | `docs/progress-model.md`           | How planning and project progress differ |
 | `docs/security.md`                 | Auth, ownership, validation, logging     |
 | `docs/phase-2-guided-planning.md`  | The guided planning workflow             |
+| `docs/phase-3-ai-outline.md`       | AI positioning, titles, and outlines     |
+| `docs/ai-architecture.md`          | Provider abstraction and generation flow |
+| `docs/ai-prompts.md`               | Prompt design and injection defences     |
+| `docs/usage-limits.md`             | Monthly AI usage accounting              |
 | `docs/environment-variables.md`    | Every env var and where it comes from    |
 | `docs/deployment.md`               | Vercel setup and per-deploy checklist    |
 | `docs/testing.md`                  | Unit, integration, and e2e testing       |

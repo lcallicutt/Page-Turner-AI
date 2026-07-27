@@ -48,6 +48,11 @@ One row per ebook project.
 | `status`                   | enum `project_status` | planning / outline / writing / editing / publishing / launched / archived                                            |
 | `current_stage`            | enum `project_stage`  | book-vision / reader-avatar / positioning / writing-plan / chapter-plan / plan-summary                               |
 | `progress_percentage`      | integer               | **overall** journey progress, 0–100 (see docs/progress-model.md)                                                     |
+| `selected_title`           | text                  | nullable; the chosen cover title (Phase 3)                                                                           |
+| `selected_subtitle`        | text                  | nullable                                                                                                             |
+| `ai_stage`                 | enum `ai_stage`       | not-started / positioning / titles / outline / outline-approved; advances monotonically                              |
+| `outline_status`           | enum `outline_status` | none / draft / approved                                                                                              |
+| `outline_approved_at`      | timestamptz           | nullable                                                                                                             |
 | `last_opened_at`           | timestamptz           | nullable                                                                                                             |
 | `archived_at`              | timestamptz           | nullable; non-null means archived (soft delete)                                                                      |
 | `created_at`, `updated_at` | timestamptz           |                                                                                                                      |
@@ -102,15 +107,15 @@ a reorder.
 
 Lightweight feed for the dashboard's Recent Activity card.
 
-| Column          | Type                  | Notes                                                                                                                                       |
-| --------------- | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| `id`            | uuid PK               |                                                                                                                                             |
-| `project_id`    | uuid FK → projects.id | cascade delete, indexed                                                                                                                     |
-| `user_id`       | uuid FK → users.id    | cascade delete                                                                                                                              |
-| `activity_type` | enum `activity_type`  | project_created / planning_step_completed / planning_completed / project_renamed / project_duplicated / project_archived / project_restored |
-| `description`   | text                  | not null                                                                                                                                    |
-| `metadata`      | jsonb                 | nullable; identifiers only                                                                                                                  |
-| `created_at`    | timestamptz           |                                                                                                                                             |
+| Column          | Type                  | Notes                                                                                                                                                                                                                    |
+| --------------- | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `id`            | uuid PK               |                                                                                                                                                                                                                          |
+| `project_id`    | uuid FK → projects.id | cascade delete, indexed                                                                                                                                                                                                  |
+| `user_id`       | uuid FK → users.id    | cascade delete                                                                                                                                                                                                           |
+| `activity_type` | enum `activity_type`  | project lifecycle + planning values (Phase 2) plus positioning_generated / positioning_accepted / titles_generated / title_selected / outline_generated / outline_edited / outline_restored / outline_approved (Phase 3) |
+| `description`   | text                  | not null                                                                                                                                                                                                                 |
+| `metadata`      | jsonb                 | nullable; identifiers only                                                                                                                                                                                               |
+| `created_at`    | timestamptz           |                                                                                                                                                                                                                          |
 
 Indexed on (`user_id`, `created_at`). **Never stores planning prose** — titles
 and step keys only.
@@ -147,6 +152,61 @@ Per-user progress through Resource Vault items.
 
 Unique constraint on (`user_id`, `resource_key`).
 
+## Phase 3 AI tables
+
+All Phase 3 tables carry a denormalized `user_id` (cascade delete) so every
+ownership check is a single WHERE predicate, matching the Phase 2 pattern.
+
+### `ai_generations`
+
+Metadata-only audit trail — one row per AI request. **Never stores prompts
+or outputs**; results live in their feature tables below.
+
+| Column                          | Type                     | Notes                                            |
+| ------------------------------- | ------------------------ | ------------------------------------------------ |
+| `id`                            | uuid PK                  |                                                  |
+| `user_id` / `project_id`        | uuid FK                  | cascade delete                                   |
+| `kind`                          | enum `generation_kind`   | positioning / titles / outline / outline-chapter |
+| `status`                        | enum `generation_status` | pending / succeeded / failed                     |
+| `prompt_version`                | text                     | e.g. `positioning-v1`                            |
+| `provider`, `model`             | text                     | e.g. `anthropic`, model id                       |
+| `input_tokens`, `output_tokens` | integer                  | 0 until success                                  |
+| `error_code`                    | text                     | our internal code only, never a provider message |
+| `created_at`, `completed_at`    | timestamptz              |                                                  |
+
+Indexes: (`user_id`, `created_at`), (`project_id`, `created_at`), and a
+**partial unique index** on (`project_id`, `kind`) `WHERE status = 'pending'`
+that suppresses duplicate in-flight requests at the database level.
+
+### `ai_usage_periods`
+
+One row per user per calendar month (UTC), created lazily; unique on
+(`user_id`, `period_start`). `request_count` is incremented with a guarded
+atomic UPDATE (see docs/usage-limits.md); `limit_at_period_start` snapshots
+the limit for the history page.
+
+### `positioning_recommendations`
+
+Full structured recommendation as jsonb `content`, plus nullable
+`generation_id` (FK, set null) and `accepted_at` — at most one accepted per
+project, enforced by the accept action clearing previous acceptances.
+
+### `title_options`
+
+One row per generated option (`title`, `subtitle`, `style`, `rationale`,
+`sort_order`, `generation_id`); `selected_at` marks the current choice,
+which is also copied onto `projects.selected_title/selected_subtitle`.
+
+### `outlines` and `outline_chapters`
+
+Append-only outline versions: unique (`project_id`, `version`),
+`is_current` flag, `source` enum (generated / edited / restored),
+`restored_from_version`, and intro/conclusion text columns. Chapters hang
+off `outline_id` (unique with `sort_order`) with `key_points text[]` and an
+optional jsonb `sections` breakdown. Generate/restore append versions;
+manual edits update a single "edited" working-copy version in place. See
+docs/ai-architecture.md.
+
 ## Migrating from Phase 1
 
 Migration `0001` replaces the `project_status` and `project_stage` enums.
@@ -163,8 +223,11 @@ any legacy rows while the column is temporarily `text`:
 This has been verified end to end against a real PostgreSQL 16 database seeded
 with Phase 1 rows.
 
+Phase 3's migrations (`0002` — AI tables and project columns, `0003` —
+activity enum values) were likewise verified against a real PostgreSQL 16
+database, including the duplicate-pending unique index behaviour.
+
 ## Deliberately deferred
 
-Full chapter drafts, chapter versions, exports, payments, and AI
-generation-history tables arrive in later phases alongside the features that
-use them.
+Full chapter drafts, manuscript versions, exports, and payment tables
+arrive in later phases alongside the features that use them.

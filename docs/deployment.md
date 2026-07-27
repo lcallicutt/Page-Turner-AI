@@ -10,6 +10,11 @@
    - `CLERK_SECRET_KEY`
    - `DATABASE_URL` (Neon pooled connection string)
    - the four `NEXT_PUBLIC_CLERK_*_URL` route variables from `.env.example`
+   - `ANTHROPIC_API_KEY` (server-side secret; required for AI features) and
+     optionally `ANTHROPIC_MODEL`, `AI_DEFAULT_MAX_TOKENS`,
+     `AI_REQUEST_TIMEOUT_MS`, `AI_MONTHLY_DEFAULT_LIMIT` — see
+     `docs/environment-variables.md`. Leave `AI_PROVIDER` unset (defaults to
+     `anthropic`); `mock` is for tests/dev only.
 3. **Clerk**: in the Clerk dashboard, add your Vercel domains (production
    and `*.vercel.app` previews) to the allowed origins, and use a
    _production_ Clerk instance + keys for the production environment.

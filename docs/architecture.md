@@ -109,7 +109,11 @@ and writes by the authenticated user's id resolved server-side.
 Mutations are Server Actions in `lib/actions/`, not route handlers — the app
 has no external API consumers, and actions keep validation, authorization, and
 the database call in one server-side unit. Route handlers are reserved for
-webhooks and integrations that genuinely need an HTTP surface.
+webhooks, integrations, and the Phase 3 AI **generation** endpoints
+(`app/api/projects/[projectId]/ai/*`), which are expensive provider calls
+with their own HTTP status semantics (429 limit, 409 duplicate); the
+decisions _about_ generated content (accept/select/save/approve) remain
+server actions. See `docs/ai-architecture.md`.
 
 Every action follows the same shape:
 
@@ -132,9 +136,11 @@ client cannot report its own progress. See `docs/progress-model.md`.
 - **Payments (Stripe):** `user_access` already models entitlements
   (`access_level`, `founder_status`); a Stripe webhook will write to it.
   No Stripe code exists yet by design.
-- **AI provider (Anthropic):** `user_access.ai_monthly_limit` /
-  `ai_usage_current_period` reserve usage accounting; AI calls will live in
-  server actions under `lib/` with per-user limit checks.
+- **AI provider (Anthropic):** delivered in Phase 3 — provider abstraction
+  in `lib/ai/` (Anthropic + mock), monthly usage accounting in
+  `ai_usage_periods`, versioned prompts, and append-only outline versioning.
+  See `docs/ai-architecture.md`, `docs/ai-prompts.md`,
+  `docs/usage-limits.md`.
 - **Book workflow:** Phase 2 delivered the planning pipeline
   (`book-vision` → `reader-avatar` → `positioning` → `writing-plan` →
   `chapter-plan` → `plan-summary`). Outline generation, chapter drafts, and

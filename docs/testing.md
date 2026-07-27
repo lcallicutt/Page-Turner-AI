@@ -32,6 +32,33 @@ Located in `tests/unit/`. Current coverage:
 - `planning-a11y.test.tsx` — rendering tests for label/description/error
   wiring, the error summary, save-status live region, dynamic list fields,
   and the wizard step navigator.
+- `autosave.test.ts` — the autosave promise queue: overlapping saves never
+  race, unmount flushes pending work.
+
+Phase 3 AI coverage (all of it runs against the **mock provider** — the
+default suite makes no real Anthropic API calls):
+
+- `ai-env.test.ts` — AI env validation: key required only for the real
+  provider, defaults, numeric bounds, no value echoing.
+- `ai-safety.test.ts` — prompt sanitization: control characters, delimiter
+  break-out attempts, truncation, hostile labels, and the injection
+  guardrail's guarantees.
+- `ai-prompts.test.ts` — versioned templates: user content never reaches
+  the system prompt, every answer sits in a delimited data block, hostile
+  "ignore previous instructions" text stays inert, chapter regeneration
+  marks exactly one chapter.
+- `ai-provider.test.ts` — mock provider outputs validated against the
+  exact production schemas (schema drift fails here), plus the error-code →
+  safe-message mapping.
+- `ai-generation-service.test.ts` — the generation gateway's bookkeeping:
+  pending→succeeded transitions, duplicate-pending → 409 semantics, usage
+  slot release on provider failure, provider messages never persisted.
+- `ai-usage.test.ts` — guarded atomic increment SQL, per-user override vs
+  configured default, UTC period boundaries, remaining-floor behaviour.
+- `ai-ownership.test.ts` — every `lib/db/ai.ts` read carries `user_id` in
+  its generated SQL (proxy driver).
+- `ai-progress.test.ts` — AI progress points, the ≈45% approved-outline
+  landmark, and caps.
 
 Test data comes from `tests/unit/factories.ts` — synthetic fixtures only, no
 production accounts.
@@ -47,6 +74,11 @@ ownership scoping, cascade deletes, array round-trips, and unique constraints
 are verified by PostgreSQL itself rather than by a stub. The suite **skips
 cleanly when `TEST_DATABASE_URL` is unset**, so the default `npm run test` needs
 no database.
+
+`ai.integration.test.ts` additionally proves the Phase 3 invariants on real
+PostgreSQL: the duplicate-pending unique index, an 8-way concurrency race
+that admits exactly the monthly limit, append-only outline versioning with
+the `is_current` flag, and cross-user isolation of every AI table.
 
 Point it at a disposable database with the migrations already applied:
 
@@ -93,6 +125,15 @@ Current specs:
   progress on missing required fields, leave-and-resume, writing-plan
   validation, chapter reordering, summary, duplication, deletion
   confirmation, and the cross-user access check.
+- `ai.spec.ts` — all six Phase 3 routes redirect signed-out visitors and
+  all four generation endpoints return 401 without a session (runs
+  unconditionally); plus the gated authenticated journeys: generate/accept/
+  regenerate positioning, generate and select titles, custom titles,
+  outline generation, autosaved edits surviving reload, chapter
+  add/reorder/remove, review and approval, edit-after-approval returning to
+  draft, version restore, generation history, and the usage page.
+  Authenticated AI runs additionally require `AI_PROVIDER=mock` so no real
+  Anthropic calls are made.
 
 ### Authenticated mode (optional)
 

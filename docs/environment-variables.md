@@ -11,6 +11,20 @@ Copy `.env.example` to `.env.local` and fill in real values. Never commit
 | `CLERK_SECRET_KEY`                  | Clerk dashboard → API keys                  | Clerk server SDK / middleware |
 | `DATABASE_URL`                      | Neon dashboard → connection string (pooled) | Drizzle / migrations          |
 
+## AI generation (Phase 3)
+
+Validated separately (`getAiEnv`) and only when an AI feature runs, so
+database tooling never demands an Anthropic key.
+
+| Variable                   | Default         | Purpose                                                                                    |
+| -------------------------- | --------------- | ------------------------------------------------------------------------------------------ |
+| `AI_PROVIDER`              | `anthropic`     | `anthropic` for real generation; `mock` for tests and credential-free local development    |
+| `ANTHROPIC_API_KEY`        | —               | Required when `AI_PROVIDER=anthropic`. Server-side only; never `NEXT_PUBLIC_`.             |
+| `ANTHROPIC_MODEL`          | `claude-opus-5` | Model used for all generations                                                             |
+| `AI_DEFAULT_MAX_TOKENS`    | `8192`          | Upper bound on generated tokens per request (256–64000)                                    |
+| `AI_REQUEST_TIMEOUT_MS`    | `90000`         | Abort a provider request after this long (1s–10min)                                        |
+| `AI_MONTHLY_DEFAULT_LIMIT` | `50`            | Monthly generation allowance when no per-user override is set (see `docs/usage-limits.md`) |
+
 ## Recommended (route configuration)
 
 These make Clerk use the app's own pages; the defaults in `.env.example`
