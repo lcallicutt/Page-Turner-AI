@@ -113,17 +113,37 @@ export function OutlineEditor({
   // autosaving stops: anything it sent would be older than what is stored.
   const [isStale, setIsStale] = React.useState(false);
 
+  /**
+   * The version this editor is currently writing to. It is not the prop
+   * forever: the first edit to a generated or restored outline snapshots a
+   * new working-copy version, and every later save has to address *that*
+   * one. Tracking the server's answer is what keeps a normal editing
+   * session from being rejected as stale after its first save.
+   */
+  const outlineIdRef = React.useRef(outlineId);
+
   const { status, saveNow } = useAutosave({
     values,
     enabled: isValid && !isStale,
     debounceMs: 2000,
     onSave: async (current) => {
-      const result = await saveOutlineAction(toPayload(projectId, outlineId, current));
-      if (result.ok && result.data.stale) {
+      const result = await saveOutlineAction(
+        toPayload(projectId, outlineIdRef.current, current),
+      );
+      if (!result.ok) return false;
+
+      if (result.data.stale) {
+        // The outline moved on for a reason other than our own saves, so
+        // this content was *not* written. Reporting failure keeps the
+        // autosave hook from marking it saved, and the reload below brings
+        // in the authoritative version.
         setIsStale(true);
         router.refresh();
+        return false;
       }
-      return result.ok;
+
+      outlineIdRef.current = result.data.outlineId;
+      return true;
     },
   });
 

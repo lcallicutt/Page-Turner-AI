@@ -373,6 +373,17 @@ export async function createOutlineVersion(
   // When the caller already holds a transaction, join it rather than
   // opening a second one that could interleave with the caller's writes.
   const run = async (tx: DbExecutor): Promise<{ outlineId: string; version: number }> => {
+    // Serialize against outline saves, which lock the same row. Without
+    // this a generation finishing mid-save could be demoted by a version
+    // the save mints from older editor state. Re-locking inside a
+    // transaction that already holds the row is a no-op.
+    await tx
+      .select({ id: projects.id })
+      .from(projects)
+      .where(and(eq(projects.id, projectId), eq(projects.userId, userId)))
+      .limit(1)
+      .for("update");
+
     const [{ nextVersion }] = await tx
       .select({
         nextVersion: sql<number>`coalesce(max(${outlines.version}), 0) + 1`.mapWith(Number),
@@ -502,6 +513,79 @@ export async function replaceOutlineContent(
 
   if (executor) return run(executor);
   await getDb().transaction(run);
+}
+
+export type SaveOutlineOutcome =
+  | { kind: "not-found" }
+  | { kind: "no-outline" }
+  | { kind: "stale"; version: number; outlineId: string }
+  | { kind: "saved"; version: number; outlineId: string };
+
+/**
+ * Persist a round of manual outline edits.
+ *
+ * `expectedOutlineId` is the version the editor believes it is writing to.
+ * The first edit after a generated or restored version snapshots a new
+ * working copy, so the id changes — the outcome carries the id that is
+ * current afterwards and the editor must send *that* one next time.
+ * A mismatch means someone else moved the outline on (a generation, a
+ * restore, another tab) and the edit is dropped rather than applied over
+ * newer content.
+ *
+ * Runs in one transaction that locks the project row, so a concurrent
+ * approval or generation cannot interleave with the read-decide-write.
+ */
+export async function saveOutlineDraft(
+  projectId: string,
+  userId: string,
+  expectedOutlineId: string,
+  content: Omit<OutlineDraft, "source" | "generationId" | "restoredFromVersion">,
+): Promise<SaveOutlineOutcome> {
+  const db = getDb();
+  return db.transaction(async (tx): Promise<SaveOutlineOutcome> => {
+    const [project] = await tx
+      .select()
+      .from(projects)
+      .where(and(eq(projects.id, projectId), eq(projects.userId, userId)))
+      .limit(1)
+      .for("update");
+    if (!project) return { kind: "not-found" };
+
+    const current = await findCurrentOutline(projectId, userId, tx);
+    if (!current) return { kind: "no-outline" };
+
+    if (current.outline.id !== expectedOutlineId) {
+      return {
+        kind: "stale",
+        version: current.outline.version,
+        outlineId: current.outline.id,
+      };
+    }
+
+    let version: number;
+    let outlineId: string;
+    const isWorkingCopy =
+      current.outline.source === "edited" && project.outlineStatus !== "approved";
+    if (isWorkingCopy) {
+      await replaceOutlineContent(current.outline.id, projectId, userId, content, tx);
+      version = current.outline.version;
+      outlineId = current.outline.id;
+    } else {
+      ({ version, outlineId } = await createOutlineVersion(
+        projectId,
+        userId,
+        { source: "edited", ...content },
+        tx,
+      ));
+    }
+
+    await tx
+      .update(projects)
+      .set({ outlineStatus: "draft", outlineApprovedAt: null, updatedAt: new Date() })
+      .where(and(eq(projects.id, projectId), eq(projects.userId, userId)));
+
+    return { kind: "saved", version, outlineId };
+  });
 }
 
 export type RestoreOutlineOutcome =
@@ -706,6 +790,18 @@ export async function regenerateOutlineChapter(
       }
       if (chapterIndex >= fresh.chapters.length) {
         throw new AiError("provider", "That chapter no longer exists in the outline");
+      }
+      // The chapter is addressed by position, and positions are not stable:
+      // reordering or deleting during the model call would silently point
+      // this result at a different chapter than the prompt described. Chapter
+      // rows are recreated per version, so there is no id to follow — compare
+      // the title we generated against instead and refuse on a mismatch
+      // rather than overwriting the wrong chapter.
+      if (fresh.chapters[chapterIndex].title !== current.chapters[chapterIndex].title) {
+        throw new AiError(
+          "provider",
+          "That chapter moved while regenerating — try again from the current outline",
+        );
       }
 
       // Everything except the regenerated chapter comes from the fresh

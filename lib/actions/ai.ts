@@ -7,9 +7,8 @@ import { projectActivities, projects } from "@/db/schema";
 import { getCurrentUserId } from "@/lib/auth/current-user";
 import {
   acceptPositioning,
-  createOutlineVersion,
-  replaceOutlineContent,
   restoreOutlineVersion,
+  saveOutlineDraft,
   selectTitle,
   type OutlineChapterDraft,
 } from "@/lib/ai/features";
@@ -105,9 +104,18 @@ export type OutlineSaveResult = {
   version: number;
   savedAt: string;
   /**
-   * True when the edit was discarded because the outline had already moved
-   * on (regenerated, restored, or edited elsewhere). The client treats this
-   * as "nothing left to save" and reloads rather than retrying.
+   * The outline version that is current after this save.
+   *
+   * The first edit to a generated or restored outline snapshots a *new*
+   * working-copy version, so the id the editor started from stops being
+   * current. The editor tracks this value and sends it on the next save;
+   * without it every save after the first would be rejected as stale.
+   */
+  outlineId: string;
+  /**
+   * True when the edit was discarded because the outline had moved on for
+   * a reason other than this editor's own saves — a regeneration, a
+   * restore, or an edit from another tab.
    */
   stale?: boolean;
 };
@@ -162,61 +170,17 @@ export async function saveOutlineAction(
       chapters,
     };
 
-    const db = getDb();
-    const outcome = await db.transaction(async (tx) => {
-      // Locking the project row serializes this against approval and
-      // against any other save for the same project.
-      const [project] = await tx
-        .select()
-        .from(projects)
-        .where(and(eq(projects.id, projectId), eq(projects.userId, userId)))
-        .limit(1)
-        .for("update");
-      if (!project) return { kind: "not-found" as const };
-
-      const current = await findCurrentOutline(projectId, userId, tx);
-      if (!current) return { kind: "no-outline" as const };
-
-      // The editor is showing a version that is no longer current, so its
-      // content is older than what is stored. Dropping it is the whole
-      // point: a queued autosave must never undo a regeneration.
-      if (current.outline.id !== parsed.data.outlineId) {
-        return { kind: "stale" as const, version: current.outline.version };
-      }
-
-      let version: number;
-      const isWorkingCopy =
-        current.outline.source === "edited" && project.outlineStatus !== "approved";
-      if (isWorkingCopy) {
-        await replaceOutlineContent(current.outline.id, projectId, userId, content, tx);
-        version = current.outline.version;
-      } else {
-        ({ version } = await createOutlineVersion(
-          projectId,
-          userId,
-          { source: "edited", ...content },
-          tx,
-        ));
-      }
-
-      await tx
-        .update(projects)
-        .set({ outlineStatus: "draft", outlineApprovedAt: null, updatedAt: new Date() })
-        .where(and(eq(projects.id, projectId), eq(projects.userId, userId)));
-
-      return { kind: "saved" as const, version };
-    });
+    const outcome = await saveOutlineDraft(projectId, userId, parsed.data.outlineId, content);
 
     if (outcome.kind === "not-found") return failure(NOT_FOUND_ERROR);
     if (outcome.kind === "no-outline") {
       return failure("Generate an outline before editing it.");
     }
     if (outcome.kind === "stale") {
-      // Reported as a successful no-op so the editor stops retrying and
-      // reloads the authoritative content instead of showing a save error.
       revalidatePath(`/dashboard/projects/${projectId}/outline`);
       return success({
         version: outcome.version,
+        outlineId: outcome.outlineId,
         savedAt: new Date().toISOString(),
         stale: true,
       });
@@ -224,8 +188,16 @@ export async function saveOutlineAction(
 
     await syncProjectProgress(projectId, userId);
 
-    revalidatePath(`/dashboard/projects/${projectId}/outline`);
-    return success({ version: outcome.version, savedAt: new Date().toISOString() });
+    // Deliberately no revalidatePath here. The editor already holds what
+    // was just saved, and revalidating re-renders the page — which remounts
+    // the editor whenever this save minted a new version, discarding any
+    // keystrokes typed while the save was in flight. These routes are
+    // dynamic, so navigating elsewhere still reads fresh data.
+    return success({
+      version: outcome.version,
+      outlineId: outcome.outlineId,
+      savedAt: new Date().toISOString(),
+    });
   } catch (error) {
     logSafely("save-outline", error);
     return failure("We couldn't save your outline. Check your connection and try again.");
@@ -279,18 +251,30 @@ export async function approveOutlineAction(input: unknown): Promise<ActionResult
   const { projectId } = parsed.data;
 
   try {
-    const project = await findOwnedProject(projectId, userId);
-    if (!project) return failure(NOT_FOUND_ERROR);
+    // Locks the project row for the same reason saving and restoring do:
+    // approval and a concurrent autosave both write outline_status, and
+    // whichever read stale state would undo the other.
+    const db = getDb();
+    const outcome = await db.transaction(async (tx) => {
+      const [project] = await tx
+        .select()
+        .from(projects)
+        .where(and(eq(projects.id, projectId), eq(projects.userId, userId)))
+        .limit(1)
+        .for("update");
+      if (!project) return { kind: "not-found" as const };
 
-    const current = await findCurrentOutline(projectId, userId);
-    if (!current || current.chapters.length === 0) {
-      return failure("Generate an outline before approving it.");
-    }
+      const current = await findCurrentOutline(projectId, userId, tx);
+      if (!current || current.chapters.length === 0) {
+        return { kind: "no-outline" as const };
+      }
 
-    // Idempotent: approving an already-approved outline changes nothing.
-    if (project.outlineStatus !== "approved") {
-      const db = getDb();
-      await db
+      // Idempotent: approving an already-approved outline changes nothing.
+      if (project.outlineStatus === "approved") {
+        return { kind: "already-approved" as const };
+      }
+
+      await tx
         .update(projects)
         .set({
           outlineStatus: "approved",
@@ -300,13 +284,21 @@ export async function approveOutlineAction(input: unknown): Promise<ActionResult
         })
         .where(and(eq(projects.id, projectId), eq(projects.userId, userId)));
 
-      await db.insert(projectActivities).values({
+      await tx.insert(projectActivities).values({
         projectId,
         userId,
         activityType: "outline_approved",
         description: `Approved the outline for "${project.title}"`,
       });
 
+      return { kind: "approved" as const };
+    });
+
+    if (outcome.kind === "not-found") return failure(NOT_FOUND_ERROR);
+    if (outcome.kind === "no-outline") {
+      return failure("Generate an outline before approving it.");
+    }
+    if (outcome.kind === "approved") {
       await syncProjectProgress(projectId, userId);
     }
 

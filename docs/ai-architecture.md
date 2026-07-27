@@ -117,13 +117,25 @@ Outlines are stored as versions (`outlines` + `outline_chapters`):
 ### Concurrency
 
 Saving is optimistic-concurrency controlled. The editor sends the id of the
-version it was rendered from, and the whole read-decide-write runs in one
-transaction that locks the project row first. That closes two races:
+version it is writing to, and the whole read-decide-write runs in one
+transaction that locks the project row first.
+
+That id is **not fixed for the life of the editor**. The first edit to a
+generated or restored outline snapshots a new working-copy version, so the
+save returns the id that is current afterwards and the editor sends that one
+next time. Without it, every save after the first would be rejected as its
+own stale write — which is exactly what "stale" must never mean.
+
+Every writer takes the same project-row lock: saving, restoring, approving,
+and `createOutlineVersion` (so generation serializes against saves too).
+With that in place the guard closes these races:
 
 - A late autosave from an editor that has since been replaced — the author
-  hit "generate new outline", or restored a version — carries a stale
-  outline id and is discarded rather than overwriting the new content. The
-  client is told the save was superseded, stops autosaving, and reloads.
+  hit "generate new outline", or restored a version — carries an id that is
+  no longer current and is discarded rather than overwriting the new
+  content. The client is told the save was superseded, reports it as a
+  failed save (so the hook does not mark unsaved work as saved), stops
+  autosaving, and reloads.
 - An approval landing in another tab can no longer slip between reading
   `outline_status` and writing, which would have rewritten the approved
   snapshot in place.

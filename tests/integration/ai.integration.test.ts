@@ -51,6 +51,7 @@ const {
   regenerateOutlineChapter,
   replaceOutlineContent,
   restoreOutlineVersion,
+  saveOutlineDraft,
 } = await import("@/lib/ai/features");
 const { runStructuredGeneration } = await import("@/lib/ai/generation-service");
 const { reserveUsageSlot, releaseUsageSlot, getUsageSummary } =
@@ -336,6 +337,70 @@ describeIfDb("Phase 3 AI tables against a real database", () => {
       .from(schema.aiGenerations)
       .where(eq(schema.aiGenerations.id, abandoned[0].id));
     expect(reaped.status).toBe("failed");
+  });
+
+  it("keeps saving across the version the first edit mints", async () => {
+    if (!db) return;
+    const chapter = (title: string) => ({
+      title,
+      summary: null,
+      keyPoints: null,
+      readerOutcome: null,
+      estimatedWordCount: null,
+      sections: null,
+    });
+    const content = (title: string) => ({
+      introductionSummary: "Intro",
+      introductionHook: null,
+      conclusionSummary: null,
+      conclusionCallToAction: null,
+      chapters: [chapter(title)],
+    });
+
+    // The editor opens on a *generated* outline, as it does right after
+    // "generate outline".
+    const generated = await createOutlineVersion(projectId, ownerId, {
+      source: "generated",
+      ...content("Generated chapter"),
+    });
+
+    // The first edit snapshots a working copy, so the current id changes.
+    const first = await saveOutlineDraft(
+      projectId,
+      ownerId,
+      generated.outlineId,
+      content("First edit"),
+    );
+    expect(first.kind).toBe("saved");
+    const workingCopyId = first.kind === "saved" ? first.outlineId : "";
+    expect(workingCopyId).not.toBe(generated.outlineId);
+
+    // The editor follows the id it was handed back. Before that was
+    // returned, every later save was rejected as stale and the author's
+    // continued typing was silently dropped.
+    const second = await saveOutlineDraft(
+      projectId,
+      ownerId,
+      workingCopyId,
+      content("Second edit"),
+    );
+    expect(second.kind).toBe("saved");
+
+    const after = await findCurrentOutline(projectId, ownerId);
+    expect(after!.chapters[0].title).toBe("Second edit");
+    // Edits collapse into the one working copy rather than one version each.
+    expect(after!.outline.id).toBe(workingCopyId);
+
+    // A save still addressing the superseded version is genuinely stale.
+    const superseded = await saveOutlineDraft(
+      projectId,
+      ownerId,
+      generated.outlineId,
+      content("From a replaced editor"),
+    );
+    expect(superseded.kind).toBe("stale");
+    const stillThere = await findCurrentOutline(projectId, ownerId);
+    expect(stillThere!.chapters[0].title).toBe("Second edit");
   });
 
   it("regenerates a chapter against the outline as it is when the model returns", async () => {
