@@ -25,6 +25,21 @@ export const projectStageEnum = pgEnum("project_stage", [
   "plan-summary",
 ]);
 
+/**
+ * Where the project stands in the Phase 3 AI workflow. Advances
+ * monotonically: positioning → titles → outline → outline approval.
+ */
+export const aiStageEnum = pgEnum("ai_stage", [
+  "not-started",
+  "positioning",
+  "titles",
+  "outline",
+  "outline-approved",
+]);
+
+/** Lifecycle of the project's outline. */
+export const outlineStatusEnum = pgEnum("outline_status", ["none", "draft", "approved"]);
+
 export const bookTypeEnum = pgEnum("book_type", [
   "nonfiction-ebook",
   "business-guide",
@@ -50,6 +65,12 @@ export const projects = pgTable(
     status: projectStatusEnum("status").notNull().default("planning"),
     currentStage: projectStageEnum("current_stage").notNull().default("book-vision"),
     progressPercentage: integer("progress_percentage").notNull().default(0),
+    // --- Phase 3: AI positioning, titles, and outline -----------------
+    selectedTitle: text("selected_title"),
+    selectedSubtitle: text("selected_subtitle"),
+    aiStage: aiStageEnum("ai_stage").notNull().default("not-started"),
+    outlineStatus: outlineStatusEnum("outline_status").notNull().default("none"),
+    outlineApprovedAt: timestamp("outline_approved_at", { withTimezone: true }),
     lastOpenedAt: timestamp("last_opened_at", { withTimezone: true }),
     archivedAt: timestamp("archived_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
