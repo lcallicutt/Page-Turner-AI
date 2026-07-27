@@ -415,6 +415,64 @@ export async function createOutlineVersion(
   });
 }
 
+/**
+ * Replace the content of an existing outline version in place. Only ever
+ * called for the *working copy* (source = "edited", current): generated and
+ * restored versions stay immutable so history can be trusted, while
+ * autosaved manual edits collapse into one editable version instead of
+ * minting a version per keystroke burst.
+ */
+export async function replaceOutlineContent(
+  outlineId: string,
+  projectId: string,
+  userId: string,
+  draft: Omit<OutlineDraft, "source" | "generationId" | "restoredFromVersion">,
+): Promise<void> {
+  const db = getDb();
+  await db.transaction(async (tx) => {
+    await tx
+      .update(outlines)
+      .set({
+        introductionSummary: draft.introductionSummary,
+        introductionHook: draft.introductionHook,
+        conclusionSummary: draft.conclusionSummary,
+        conclusionCallToAction: draft.conclusionCallToAction,
+        updatedAt: new Date(),
+      })
+      .where(
+        and(
+          eq(outlines.id, outlineId),
+          eq(outlines.projectId, projectId),
+          eq(outlines.userId, userId),
+        ),
+      );
+
+    await tx
+      .delete(outlineChapters)
+      .where(
+        and(eq(outlineChapters.outlineId, outlineId), eq(outlineChapters.userId, userId)),
+      );
+
+    if (draft.chapters.length > 0) {
+      await tx.insert(outlineChapters).values(
+        draft.chapters.map((chapter, index) => ({
+          outlineId,
+          projectId,
+          userId,
+          chapterNumber: index + 1,
+          sortOrder: index,
+          title: chapter.title,
+          summary: chapter.summary,
+          keyPoints: chapter.keyPoints,
+          readerOutcome: chapter.readerOutcome,
+          estimatedWordCount: chapter.estimatedWordCount,
+          sections: chapter.sections,
+        })),
+      );
+    }
+  });
+}
+
 function outputChapterToDraft(chapter: OutlineChapterOutput): OutlineChapterDraft {
   return {
     title: chapter.title,

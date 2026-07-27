@@ -8,6 +8,7 @@ import { getCurrentUserId } from "@/lib/auth/current-user";
 import {
   acceptPositioning,
   createOutlineVersion,
+  replaceOutlineContent,
   selectTitle,
   type OutlineChapterDraft,
 } from "@/lib/ai/features";
@@ -105,9 +106,14 @@ export type OutlineSaveResult = {
 };
 
 /**
- * Save outline edits as a new version. Append-only versioning means an
- * autosave can never destroy earlier work; approving is a separate,
- * deliberate step, and editing an approved outline moves it back to draft.
+ * Save outline edits.
+ *
+ * The first edit after a generated/restored version snapshots into a *new*
+ * "edited" version (the working copy); subsequent autosaves update that
+ * working copy in place. Generated and restored versions are never mutated,
+ * so restore points stay trustworthy while autosave doesn't mint a version
+ * per keystroke burst. Editing an approved outline moves it back to draft —
+ * approval always refers to a specific outline state.
  */
 export async function saveOutlineAction(
   input: unknown,
@@ -141,14 +147,26 @@ export async function saveOutlineAction(
       sections: chapter.sections && chapter.sections.length > 0 ? chapter.sections : null,
     }));
 
-    const { version } = await createOutlineVersion(projectId, userId, {
-      source: "edited",
+    const content = {
       introductionSummary: parsed.data.introductionSummary?.trim() || null,
       introductionHook: parsed.data.introductionHook?.trim() || null,
       conclusionSummary: parsed.data.conclusionSummary?.trim() || null,
       conclusionCallToAction: parsed.data.conclusionCallToAction?.trim() || null,
       chapters,
-    });
+    };
+
+    let version: number;
+    const isWorkingCopy =
+      current.outline.source === "edited" && project.outlineStatus !== "approved";
+    if (isWorkingCopy) {
+      await replaceOutlineContent(current.outline.id, projectId, userId, content);
+      version = current.outline.version;
+    } else {
+      ({ version } = await createOutlineVersion(projectId, userId, {
+        source: "edited",
+        ...content,
+      }));
+    }
 
     const db = getDb();
     await db
