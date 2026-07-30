@@ -308,6 +308,19 @@ describe("PDF renderer", () => {
     expect(pageCount).toBeGreaterThan(0);
   });
 
+  it("renders a book with no author and no subtitle", async () => {
+    // pdfkit calls .valueOf() on every `info` entry, so a key set to
+    // undefined crashes the render. A title page without a "by" line is
+    // completely normal, so this must work.
+    const anonymous: AssembledDocument = {
+      ...DOCUMENT,
+      metadata: { ...DOCUMENT.metadata, author: null, subtitle: null },
+    };
+    const { buffer, pageCount } = await renderPdf(anonymous, profileFrom("professional-guide"));
+    expect(buffer.subarray(0, 5).toString("latin1")).toBe("%PDF-");
+    expect(pageCount).toBeGreaterThan(0);
+  });
+
   it("handles a document with a single short chapter", async () => {
     const tiny = makeDocument([section(1, "Only", "<p>Three words here.</p>")]);
     const { buffer, pageCount } = await renderPdf(tiny, profileFrom("minimal-nonfiction"));

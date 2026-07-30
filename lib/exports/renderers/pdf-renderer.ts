@@ -79,11 +79,15 @@ async function renderPass(
     },
     bufferPages: true,
     autoFirstPage: true,
+    // Keys are omitted rather than set to undefined. pdfkit calls
+    // .valueOf() on every entry in `info` when it derives the file id, so
+    // an explicitly-undefined value crashes the render — and a book with
+    // no author line on its title page is entirely normal.
     info: {
       Title: document.metadata.title,
-      Author: document.metadata.author ?? undefined,
-      Subject: document.metadata.subtitle ?? undefined,
       Creator: "PageTurner AI",
+      ...(document.metadata.author ? { Author: document.metadata.author } : {}),
+      ...(document.metadata.subtitle ? { Subject: document.metadata.subtitle } : {}),
     },
   });
 

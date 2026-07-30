@@ -30,6 +30,16 @@ export const activityTypeEnum = pgEnum("activity_type", [
   "chapter_reopened",
   "writing_profile_updated",
   "source_added",
+  // Phase 5: editing, formatting, and export milestones.
+  "manuscript_reviewed",
+  "finding_resolved",
+  "finding_dismissed",
+  "global_replacement_applied",
+  "front_matter_updated",
+  "back_matter_updated",
+  "formatting_updated",
+  "manuscript_exported",
+  "export_deleted",
 ]);
 
 /**
