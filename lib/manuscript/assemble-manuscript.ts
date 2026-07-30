@@ -101,7 +101,10 @@ export async function assembleManuscript(
       .select()
       .from(backMatterItems)
       .where(
-        and(eq(backMatterItems.manuscriptId, manuscript.id), eq(backMatterItems.userId, userId)),
+        and(
+          eq(backMatterItems.manuscriptId, manuscript.id),
+          eq(backMatterItems.userId, userId),
+        ),
       )
       .orderBy(asc(backMatterItems.sortOrder)),
   ]);

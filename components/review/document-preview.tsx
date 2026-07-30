@@ -78,8 +78,8 @@ export function DocumentPreview({
 
       {truncated ? (
         <p className="text-muted-foreground text-center text-sm">
-          Showing the first {sections.length} of {document.sections.length} sections. The
-          export contains all of them.
+          Showing the first {sections.length} of {document.sections.length} sections. The export
+          contains all of them.
         </p>
       ) : null}
     </div>
@@ -90,9 +90,7 @@ export function DocumentPreview({
 export function PreviewTableOfContents({ document }: { document: AssembledDocument }) {
   if (document.toc.length === 0) {
     return (
-      <p className="text-muted-foreground text-sm">
-        Nothing is marked for the contents yet.
-      </p>
+      <p className="text-muted-foreground text-sm">Nothing is marked for the contents yet.</p>
     );
   }
   return (
@@ -129,9 +127,7 @@ function PreviewSheet({
   children: React.ReactNode;
 }) {
   if (!paged) {
-    return (
-      <div className="bg-background rounded-lg border p-6 shadow-sm">{children}</div>
-    );
+    return <div className="bg-background rounded-lg border p-6 shadow-sm">{children}</div>;
   }
   // Margins are expressed as a percentage of the page width so the sheet
   // stays proportional at any screen size — the same reason the sheet
@@ -155,13 +151,7 @@ function PreviewSheet({
   );
 }
 
-function SectionBody({
-  section,
-  style,
-}: {
-  section: DocumentSection;
-  style: PreviewStyle;
-}) {
+function SectionBody({ section, style }: { section: DocumentSection; style: PreviewStyle }) {
   return (
     <div
       style={{

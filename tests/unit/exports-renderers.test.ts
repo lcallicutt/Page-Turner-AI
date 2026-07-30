@@ -3,7 +3,11 @@ import JSZip from "jszip";
 
 import { renderDocx } from "@/lib/exports/renderers/docx-renderer";
 import { renderPdf } from "@/lib/exports/renderers/pdf-renderer";
-import { FORMAT_PRESETS, defaultPresetSettings, findPreset } from "@/lib/exports/format-presets";
+import {
+  FORMAT_PRESETS,
+  defaultPresetSettings,
+  findPreset,
+} from "@/lib/exports/format-presets";
 import { AVAILABLE_FONTS, isKnownFont, resolveFont } from "@/lib/exports/fonts";
 import { buildTableOfContents } from "@/lib/manuscript/table-of-contents";
 import { parseBlocks } from "@/lib/manuscript/parse-blocks";
@@ -37,7 +41,10 @@ function section(
     title,
     number,
     blocks: parseBlocks(html, id),
-    wordCount: html.replace(/<[^>]*>/g, " ").split(/\s+/).filter(Boolean).length,
+    wordCount: html
+      .replace(/<[^>]*>/g, " ")
+      .split(/\s+/)
+      .filter(Boolean).length,
     includeInToc: true,
     sourceId: `src-${title}`,
     sourceVersion: 1,
@@ -281,9 +288,7 @@ describe("PDF renderer", () => {
   it("records where each section starts, for the table of contents", async () => {
     const { pageMap } = await renderPdf(DOCUMENT, profileFrom("standard-print-draft"));
     expect(pageMap.get("1. Getting Started")).toBeGreaterThan(0);
-    expect(pageMap.get("2. Going Deeper")).toBeGreaterThan(
-      pageMap.get("1. Getting Started")!,
-    );
+    expect(pageMap.get("2. Going Deeper")).toBeGreaterThan(pageMap.get("1. Getting Started")!);
   });
 
   it("carries document metadata", async () => {

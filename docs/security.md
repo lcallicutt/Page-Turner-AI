@@ -174,6 +174,47 @@ The AI layer follows the same principles, plus a few of its own:
   prompt, or a connection string — and return one of a fixed set of safe
   user-facing strings.
 
+## Editing, formatting, and export (Phase 5)
+
+- **Export downloads are the sharpest edge in the product.** It is the
+  only route that streams a file, and the file is an unpublished book.
+  `GET /api/exports/[exportId]/download` derives the user from the
+  session, resolves the export with the owner id in the WHERE clause, and
+  sends `Cache-Control: private, no-store` so no shared cache keeps a
+  copy. The route is inside the middleware matcher, so an anonymous
+  request is refused at the edge.
+- **Stored blobs are private.** `VercelBlobStorage` uploads with
+  `access: "private"`. A public blob URL is a permanent, unauthenticated
+  link to someone's manuscript.
+- **Local storage is path-traversal guarded** after path resolution, not
+  by inspecting the key — checking before resolution is how
+  `..%2F..%2Fetc%2Fpasswd` gets through.
+- **Filenames are sanitized**: apostrophes stripped before slugging, dot
+  runs collapsed, Windows reserved device names prefixed, and
+  `Content-Disposition` quoted and escaped with an RFC 5987 fallback.
+- **The preview renders data, not markup.** It builds React elements from
+  the assembled document's typed text runs, so manuscript content is
+  escaped as a child rather than interpolated into HTML.
+  `dangerouslySetInnerHTML` is absent from the preview and must stay
+  absent.
+- **Ids from query strings are never trusted.** The findings filters are
+  whitelisted; a chapter id from the URL is honoured only if it belongs
+  to this author's own manuscript; an export id must belong to both the
+  user and the project in the path.
+- **A model cannot block an export.** `blocking` is absent from the
+  severity enum a review may return, so no model output can lock an
+  author out of publishing their own book.
+- **A review cannot rewrite the book.** No field in the review schema can
+  carry a chapter, `suggested_text` is bounded, findings are capped at
+  25, and findings quoting text absent from the manuscript are discarded
+  before storage.
+- **Manuscript-wide replacement is confirm-then-apply.** The server acts
+  on the explicit chapter list the author was shown, never on a scope it
+  re-derives, and every changed chapter is version-snapshotted first.
+- **Review and export errors stay opaque.** Failures are logged by error
+  name only and answered with one of a fixed set of safe strings; a batch
+  failure logs a name and nothing about the manuscript.
+
 ## Transport and headers
 
 `next.config.ts` sets `X-Content-Type-Options`, `X-Frame-Options`,

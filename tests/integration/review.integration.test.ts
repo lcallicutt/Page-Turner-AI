@@ -81,9 +81,7 @@ describeIfDb("AI manuscript review against a real database", () => {
     await db
       .delete(schema.manuscriptReviewRuns)
       .where(eq(schema.manuscriptReviewRuns.manuscriptId, manuscriptId));
-    await db
-      .delete(schema.aiGenerations)
-      .where(eq(schema.aiGenerations.projectId, projectId));
+    await db.delete(schema.aiGenerations).where(eq(schema.aiGenerations.projectId, projectId));
     await db
       .delete(schema.manuscriptChapters)
       .where(eq(schema.manuscriptChapters.manuscriptId, manuscriptId));

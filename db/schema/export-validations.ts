@@ -1,12 +1,4 @@
-import {
-  boolean,
-  index,
-  pgEnum,
-  pgTable,
-  text,
-  timestamp,
-  uuid,
-} from "drizzle-orm/pg-core";
+import { boolean, index, pgEnum, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
 import { exportJobs } from "./export-jobs";
 import { manuscripts } from "./manuscripts";
 import { projects } from "./projects";

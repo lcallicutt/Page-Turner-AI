@@ -1,12 +1,4 @@
-import {
-  index,
-  integer,
-  pgEnum,
-  pgTable,
-  text,
-  timestamp,
-  uuid,
-} from "drizzle-orm/pg-core";
+import { index, integer, pgEnum, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
 import { aiGenerations } from "./ai-generations";
 import { manuscriptChapters } from "./manuscript-chapters";
 import { manuscripts } from "./manuscripts";
@@ -69,11 +61,7 @@ export const findingStatusEnum = pgEnum("finding_status", [
  * finding deserves. A deterministic check found something that is
  * definitely there; an AI review found something it *believes* is there.
  */
-export const detectionMethodEnum = pgEnum("detection_method", [
-  "deterministic",
-  "ai",
-  "user",
-]);
+export const detectionMethodEnum = pgEnum("detection_method", ["deterministic", "ai", "user"]);
 
 /**
  * One thing worth the author's attention in their manuscript.

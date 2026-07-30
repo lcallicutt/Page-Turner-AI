@@ -97,8 +97,8 @@ export function StyleSheetForm({
       <CardHeader>
         <CardTitle className="text-base">Your book&apos;s house style</CardTitle>
         <CardDescription>
-          Consistency checks use these. Leave anything blank that you have no opinion
-          about — an empty rule is better than a guessed one.
+          Consistency checks use these. Leave anything blank that you have no opinion about — an
+          empty rule is better than a guessed one.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-6">

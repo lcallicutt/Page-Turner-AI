@@ -61,7 +61,8 @@ export function validateBeforeExport(input: PreExportInput): ValidationOutcome {
     severity: ValidationSeverity,
     message: string,
     locationReference: string | null = null,
-  ) => checks.push({ validationType, severity, message, locationReference, passed, phase: "pre" });
+  ) =>
+    checks.push({ validationType, severity, message, locationReference, passed, phase: "pre" });
 
   // --- Content ----------------------------------------------------------
   const chapters = input.document.sections.filter((s) => s.role === "chapter");
@@ -163,7 +164,8 @@ export function validateBeforeExport(input: PreExportInput): ValidationOutcome {
   // whose text area is zero or negative, which renders as a blank book.
   const marginsOk =
     reflowable ||
-    (input.profile.insideMargin + input.profile.outsideMargin < input.profile.pageWidth! * 0.8 &&
+    (input.profile.insideMargin + input.profile.outsideMargin <
+      input.profile.pageWidth! * 0.8 &&
       input.profile.topMargin + input.profile.bottomMargin < input.profile.pageHeight! * 0.8);
   add(
     "invalid-margin",
@@ -207,7 +209,15 @@ export function validateAfterExport(input: PostExportInput): ValidationOutcome {
     passed: boolean,
     severity: ValidationSeverity,
     message: string,
-  ) => checks.push({ validationType, severity, message, locationReference: null, passed, phase: "post" });
+  ) =>
+    checks.push({
+      validationType,
+      severity,
+      message,
+      locationReference: null,
+      passed,
+      phase: "post",
+    });
 
   add(
     "missing-export-file",
@@ -323,6 +333,7 @@ export function summaryText(outcome: ValidationOutcome): string {
   if (outcome.status === "passed") return `All ${total} checks passed.`;
   const parts: string[] = [];
   if (outcome.blockingCount > 0) parts.push(`${outcome.blockingCount} blocking`);
-  if (outcome.warningCount > 0) parts.push(`${outcome.warningCount} warning${outcome.warningCount === 1 ? "" : "s"}`);
+  if (outcome.warningCount > 0)
+    parts.push(`${outcome.warningCount} warning${outcome.warningCount === 1 ? "" : "s"}`);
   return `${parts.join(", ")} out of ${total} checks.`;
 }

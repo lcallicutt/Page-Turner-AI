@@ -162,8 +162,8 @@ export function FormattingPanel({
 
       <p className="text-muted-foreground text-xs">
         These sizes and margins match what print-on-demand services commonly ask for, and
-        exports are checked against them. Only the retailer can accept a file, so nothing
-        here is a guarantee that yours will be approved.
+        exports are checked against them. Only the retailer can accept a file, so nothing here
+        is a guarantee that yours will be approved.
       </p>
     </div>
   );

@@ -15,7 +15,10 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { RichTextEditor, type RichTextEditorHandle } from "@/components/manuscript/rich-text-editor";
+import {
+  RichTextEditor,
+  type RichTextEditorHandle,
+} from "@/components/manuscript/rich-text-editor";
 import {
   addMatterAction,
   deleteMatterAction,
@@ -102,8 +105,8 @@ export function MatterEditor({
           <CardHeader>
             <CardTitle className="text-base">Nothing added yet</CardTitle>
             <CardDescription>
-              Pick a page below to start. Everything is a draft you edit — nothing is
-              filled in from your account.
+              Pick a page below to start. Everything is a draft you edit — nothing is filled in
+              from your account.
             </CardDescription>
           </CardHeader>
         </Card>
@@ -237,7 +240,9 @@ function MatterItemCard({
               variant="ghost"
               disabled={isFirst || busy}
               aria-label={`Move ${item.title} up`}
-              onClick={() => run(() => moveMatterAction({ itemId: item.id, matter, direction: "up" }))}
+              onClick={() =>
+                run(() => moveMatterAction({ itemId: item.id, matter, direction: "up" }))
+              }
             >
               <ChevronUp className="h-4 w-4" />
             </Button>

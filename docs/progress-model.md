@@ -97,15 +97,16 @@ chapter rows.
 | Positioning + title    | 10     | Phase 3 |
 | Outline                | 15     | Phase 3 |
 | Chapter writing        | 30     | Phase 4 |
-| Editing and formatting | 10     | later   |
+| Editing and formatting | 10     | Phase 5 |
 | Publishing preparation | 5      | later   |
 | Launch preparation     | 10     | later   |
 
-The three unbuilt stages are declared as constants in
+The two unbuilt stages are declared as constants in
 `lib/planning/progress.ts` rather than left implicit. That is what keeps
 the bar honest: a project with a fully drafted and approved manuscript
-reads **75**, not 100, because an unedited and unpublished book is not a
-finished one.
+reads **75**, and one that is also edited, formatted, and successfully
+exported reads **85** — not 100, because exporting a file is not
+publishing a book.
 
 ## Chapter writing progress
 
@@ -119,3 +120,41 @@ be discouraging.
 arithmetic, and its input is the stored word counts and chapter statuses.
 The figure is clamped to 0-1 before it is scored, so a caller passing
 something outside that range cannot inflate the whole project.
+
+## Editing and formatting progress
+
+Within its 10 points, `EDITING_WEIGHTS` splits the stage:
+
+| Step                             | Share |
+| -------------------------------- | ----- |
+| A review has run                 | 10%   |
+| Every finding has been looked at | 15%   |
+| No blocking findings remain      | 25%   |
+| Front matter is complete         | 15%   |
+| Back matter is added             | 10%   |
+| Formatting is configured         | 10%   |
+| The preview has been seen        | 5%    |
+| An export succeeded              | 10%   |
+
+Reviewing and resolving is half the stage; generating a file is a tenth.
+That ratio is deliberate — **exporting an unreviewed manuscript is not
+the same as finishing one**, and a progress bar that paid out mostly for
+pressing "export" would teach exactly the wrong habit.
+
+`calculateEditingState` in `lib/manuscript/editing-progress.ts` derives
+all eight flags from stored rows on every sync. The definitions are
+strict:
+
+- "Front matter complete" means a title page **and** a copyright page
+  exist, are enabled, and have real content — not that rows were
+  created. An enabled but empty page exports as a blank sheet, and
+  crediting it would reward the wrong thing.
+- "Every finding looked at" requires a review to have actually run. A
+  manuscript with no findings does not earn it by default.
+- "Previewed" is inferred from formatting having been configured.
+  Previewing is a read, and tracking it separately would mean writing to
+  the database on every page view.
+- A **deleted** export file still counts. The author did successfully
+  export; they simply cleaned up afterwards.
+
+Like every other input, the figure is clamped to 0-1 before it is scored.

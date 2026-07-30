@@ -78,16 +78,16 @@ export default async function NewExportPage({
         </CardHeader>
         <CardContent className="text-muted-foreground space-y-2 text-sm">
           <p>
-            Your book is assembled, checked, rendered, checked again, and stored privately.
-            Only you can download it — the link is not public and is never shared.
+            Your book is assembled, checked, rendered, checked again, and stored privately. Only
+            you can download it — the link is not public and is never shared.
           </p>
           <p>
-            Every export records exactly which version of your manuscript it came from, so
-            you will always know whether a file you sent someone is still current.
+            Every export records exactly which version of your manuscript it came from, so you
+            will always know whether a file you sent someone is still current.
           </p>
           <p>
-            PageTurner produces the file. Uploading it, and whether a retailer accepts it,
-            is between you and them — nothing here can promise acceptance.
+            PageTurner produces the file. Uploading it, and whether a retailer accepts it, is
+            between you and them — nothing here can promise acceptance.
           </p>
         </CardContent>
       </Card>

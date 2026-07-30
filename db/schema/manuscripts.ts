@@ -70,7 +70,9 @@ export const manuscripts = pgTable(
     initializedAt: timestamp("initialized_at", { withTimezone: true }),
     // --- Phase 5: editing, formatting, and export -----------------------
     editingStatus: editingStatusEnum("editing_status").notNull().default("not_started"),
-    formattingStatus: formattingStatusEnum("formatting_status").notNull().default("not_started"),
+    formattingStatus: formattingStatusEnum("formatting_status")
+      .notNull()
+      .default("not_started"),
     exportReadinessStatus: exportReadinessEnum("export_readiness_status")
       .notNull()
       .default("not_ready"),

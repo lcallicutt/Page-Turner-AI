@@ -66,15 +66,17 @@ export async function listFindings(
     conditions.push(eq(manuscriptFindings.detectionMethod, filters.detectionMethod));
   }
 
-  return db
-    .select()
-    .from(manuscriptFindings)
-    .where(and(...conditions))
-    .orderBy(SEVERITY_ORDER, desc(manuscriptFindings.createdAt))
-    // Paginated: a long book's first review can produce hundreds, and
-    // rendering all of them is how a review page becomes unusable.
-    .limit(filters.limit ?? 50)
-    .offset(filters.offset ?? 0);
+  return (
+    db
+      .select()
+      .from(manuscriptFindings)
+      .where(and(...conditions))
+      .orderBy(SEVERITY_ORDER, desc(manuscriptFindings.createdAt))
+      // Paginated: a long book's first review can produce hundreds, and
+      // rendering all of them is how a review page becomes unusable.
+      .limit(filters.limit ?? 50)
+      .offset(filters.offset ?? 0)
+  );
 }
 
 export async function countFindings(
@@ -256,9 +258,7 @@ export async function saveAiFindings(
   await db
     .update(manuscriptReviewRuns)
     .set({ findingCount: findings.length })
-    .where(
-      and(eq(manuscriptReviewRuns.id, runId), eq(manuscriptReviewRuns.userId, userId)),
-    );
+    .where(and(eq(manuscriptReviewRuns.id, runId), eq(manuscriptReviewRuns.userId, userId)));
 
   await refreshCount(db, manuscriptId, userId);
   return findings.length;
@@ -279,7 +279,8 @@ export async function setFindingStatus(
     .update(manuscriptFindings)
     .set({
       status,
-      resolvedAt: status === "resolved" || status === "accepted" || status === "edited" ? now : null,
+      resolvedAt:
+        status === "resolved" || status === "accepted" || status === "edited" ? now : null,
       dismissedAt: status === "dismissed" ? now : null,
       updatedAt: now,
     })
@@ -299,7 +300,9 @@ export async function setFindingStatus(
  * in place — a count that drifts from its source is worse than no count.
  */
 async function refreshCount(
-  executor: ReturnType<typeof getDb> | Parameters<Parameters<ReturnType<typeof getDb>["transaction"]>[0]>[0],
+  executor:
+    | ReturnType<typeof getDb>
+    | Parameters<Parameters<ReturnType<typeof getDb>["transaction"]>[0]>[0],
   manuscriptId: string,
   userId: string,
 ): Promise<void> {

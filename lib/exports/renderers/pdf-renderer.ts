@@ -45,9 +45,7 @@ export async function renderPdf(
   // Pass one: lay out the body alone to learn where each section starts.
   const firstPass = await renderPass(document, profile, null);
   // Pass two: same layout, now with a TOC carrying real page numbers.
-  const tocPages = profile.includeTableOfContents
-    ? estimateTocPages(document, profile)
-    : 0;
+  const tocPages = profile.includeTableOfContents ? estimateTocPages(document, profile) : 0;
   const shifted = new Map<string, number>();
   for (const [title, page] of firstPass.pageMap) shifted.set(title, page + tocPages);
 
@@ -102,11 +100,17 @@ async function renderPass(
   doc.moveDown(4);
   doc.text(document.metadata.title, { align: "center" });
   if (document.metadata.subtitle) {
-    doc.font(headingFont.pdf.regular).fontSize(profile.bodyFontSize * 1.3).moveDown(0.5);
+    doc
+      .font(headingFont.pdf.regular)
+      .fontSize(profile.bodyFontSize * 1.3)
+      .moveDown(0.5);
     doc.text(document.metadata.subtitle, { align: "center" });
   }
   if (document.metadata.author) {
-    doc.font(bodyFont.pdf.regular).fontSize(profile.bodyFontSize * 1.1).moveDown(2);
+    doc
+      .font(bodyFont.pdf.regular)
+      .fontSize(profile.bodyFontSize * 1.1)
+      .moveDown(2);
     doc.text(document.metadata.author, { align: "center" });
   }
 
@@ -254,13 +258,14 @@ function writeRuns(
 
   runs.forEach((run, index) => {
     const isLast = index === runs.length - 1;
-    const face = run.bold && run.italic
-      ? font.pdf.boldItalic
-      : run.bold
-        ? font.pdf.bold
-        : run.italic
-          ? font.pdf.italic
-          : font.pdf.regular;
+    const face =
+      run.bold && run.italic
+        ? font.pdf.boldItalic
+        : run.bold
+          ? font.pdf.bold
+          : run.italic
+            ? font.pdf.italic
+            : font.pdf.regular;
 
     doc.font(face).text(run.text, {
       continued: !isLast,

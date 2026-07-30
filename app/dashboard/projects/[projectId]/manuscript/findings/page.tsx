@@ -231,9 +231,7 @@ export default async function FindingsPage({
 
                     {finding.originalText ? (
                       <div className="space-y-1">
-                        <p className="text-muted-foreground text-xs font-medium">
-                          As written
-                        </p>
+                        <p className="text-muted-foreground text-xs font-medium">As written</p>
                         {/* Rendered as plain text, never as markup: a finding
                             quotes the manuscript, and the manuscript is data. */}
                         <p className="bg-muted/50 rounded-md p-3 font-serif text-sm whitespace-pre-wrap">
@@ -258,17 +256,15 @@ export default async function FindingsPage({
 
                     {finding.detectionMethod === "ai" && finding.confidence !== null ? (
                       <p className="text-muted-foreground text-xs">
-                        The model&apos;s own confidence: {finding.confidence}%. It can be
-                        wrong; you know the book.
+                        The model&apos;s own confidence: {finding.confidence}%. It can be wrong;
+                        you know the book.
                       </p>
                     ) : null}
 
                     <FindingActions
                       findingId={finding.id}
                       status={finding.status}
-                      chapterHref={
-                        chapter ? `${base}/manuscript/chapters/${chapter.id}` : null
-                      }
+                      chapterHref={chapter ? `${base}/manuscript/chapters/${chapter.id}` : null}
                     />
                   </CardContent>
                 </Card>

@@ -53,9 +53,7 @@ export default async function CoverBriefPage({
   // The id from the query string is only used to look up a project whose
   // WHERE clause carries this user's id, so it can never address another
   // author's book.
-  const loaded = query.project
-    ? await findOwnedProjectWithPlan(query.project, userId)
-    : null;
+  const loaded = query.project ? await findOwnedProjectWithPlan(query.project, userId) : null;
 
   if (!loaded) {
     return (
@@ -96,11 +94,7 @@ export default async function CoverBriefPage({
   }
 
   const positioning = await findAcceptedPositioning(loaded.project.id, userId);
-  const brief = buildCoverBrief(
-    loaded.project,
-    loaded.plan,
-    positioning?.content ?? null,
-  );
+  const brief = buildCoverBrief(loaded.project, loaded.plan, positioning?.content ?? null);
   const percent = Math.round(brief.completeness * 100);
 
   return (
@@ -110,9 +104,7 @@ export default async function CoverBriefPage({
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h2 className="text-xl font-semibold">{brief.bookTitle}</h2>
-          {brief.subtitle ? (
-            <p className="text-muted-foreground">{brief.subtitle}</p>
-          ) : null}
+          {brief.subtitle ? <p className="text-muted-foreground">{brief.subtitle}</p> : null}
         </div>
         <div className="flex gap-2">
           <CopyBriefButton text={coverBriefToText(brief)} />
@@ -215,7 +207,10 @@ function Header() {
   return (
     <div>
       <nav className="text-sm">
-        <Link href="/dashboard/resources" className="text-muted-foreground hover:text-foreground">
+        <Link
+          href="/dashboard/resources"
+          className="text-muted-foreground hover:text-foreground"
+        >
           ← Back to the Resource Vault
         </Link>
       </nav>

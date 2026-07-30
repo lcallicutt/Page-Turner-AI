@@ -54,7 +54,12 @@ export function FindingActions({
         ) : null}
         {status === "open" ? (
           <>
-            <Button size="sm" variant="outline" disabled={busy !== null} onClick={() => set("edited")}>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={busy !== null}
+              onClick={() => set("edited")}
+            >
               {busy === "edited" ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
               {label("edited", "I fixed this")}
             </Button>
@@ -68,7 +73,12 @@ export function FindingActions({
             </Button>
           </>
         ) : (
-          <Button size="sm" variant="ghost" disabled={busy !== null} onClick={() => set("open")}>
+          <Button
+            size="sm"
+            variant="ghost"
+            disabled={busy !== null}
+            onClick={() => set("open")}
+          >
             {label("open", "Reopen")}
           </Button>
         )}

@@ -3,12 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { and, eq } from "drizzle-orm";
 import { getDb } from "@/lib/db";
-import {
-  chapterBriefs,
-  formatProfiles,
-  manuscriptStyleSheets,
-  manuscripts,
-} from "@/db/schema";
+import { chapterBriefs, formatProfiles, manuscriptStyleSheets, manuscripts } from "@/db/schema";
 import { getCurrentUserId } from "@/lib/auth/current-user";
 import { findManuscript, listManuscriptChapters } from "@/lib/db/manuscript";
 import { findOwnedProject } from "@/lib/db/projects";
@@ -164,9 +159,7 @@ export async function runDeterministicChecksAction(
         editingStatus: "reviewing",
         updatedAt: new Date(),
       })
-      .where(
-        and(eq(manuscripts.id, loaded.manuscript.id), eq(manuscripts.userId, userId)),
-      );
+      .where(and(eq(manuscripts.id, loaded.manuscript.id), eq(manuscripts.userId, userId)));
 
     await recordManuscriptActivity(
       parsed.data.projectId,
@@ -211,9 +204,7 @@ export async function updateFindingAction(input: unknown): Promise<ActionResult>
 // Front and back matter
 // ---------------------------------------------------------------------------
 
-export async function addMatterAction(
-  input: unknown,
-): Promise<ActionResult<{ id: string }>> {
+export async function addMatterAction(input: unknown): Promise<ActionResult<{ id: string }>> {
   const userId = await getCurrentUserId();
   if (!userId) return failure("You need to be signed in to do that.");
 

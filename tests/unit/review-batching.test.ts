@@ -92,15 +92,17 @@ describe("needsDigestStrategy", () => {
   });
 
   it("is true for a book that does not", () => {
-    expect(needsDigestStrategy(Array.from({ length: 30 }, (_, i) => chapter(i + 1, 5000)))).toBe(
-      true,
-    );
+    expect(
+      needsDigestStrategy(Array.from({ length: 30 }, (_, i) => chapter(i + 1, 5000))),
+    ).toBe(true);
   });
 });
 
 describe("describeBatchPlan", () => {
   it("says plainly when a review runs in more than one pass", () => {
-    const batches = planReviewBatches(Array.from({ length: 20 }, (_, i) => chapter(i + 1, 5000)));
+    const batches = planReviewBatches(
+      Array.from({ length: 20 }, (_, i) => chapter(i + 1, 5000)),
+    );
     const description = describeBatchPlan(batches, 20);
     // The author is told, rather than being left to assume one request.
     expect(description).toMatch(/passes/);

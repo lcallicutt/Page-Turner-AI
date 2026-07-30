@@ -14,7 +14,11 @@ import {
   convertInchesToTwip,
 } from "docx";
 import type { FormatProfile } from "@/db/schema";
-import type { AssembledDocument, BlockNode, DocumentSection } from "@/lib/manuscript/document-types";
+import type {
+  AssembledDocument,
+  BlockNode,
+  DocumentSection,
+} from "@/lib/manuscript/document-types";
 import { resolveFont } from "../fonts";
 
 /**
@@ -150,18 +154,34 @@ export async function renderDocx(
         // field. Setting sizes on ordinary paragraphs instead would look
         // identical and navigate not at all.
         title: {
-          run: { font: headingFont.docx, size: halfPoints(profile.bodyFontSize * 2.2), bold: true },
+          run: {
+            font: headingFont.docx,
+            size: halfPoints(profile.bodyFontSize * 2.2),
+            bold: true,
+          },
         },
         heading1: {
-          run: { font: headingFont.docx, size: halfPoints(profile.bodyFontSize * 1.7), bold: true },
+          run: {
+            font: headingFont.docx,
+            size: halfPoints(profile.bodyFontSize * 1.7),
+            bold: true,
+          },
           paragraph: { spacing: { before: twips(24), after: twips(12) } },
         },
         heading2: {
-          run: { font: headingFont.docx, size: halfPoints(profile.bodyFontSize * 1.3), bold: true },
+          run: {
+            font: headingFont.docx,
+            size: halfPoints(profile.bodyFontSize * 1.3),
+            bold: true,
+          },
           paragraph: { spacing: { before: twips(18), after: twips(8) } },
         },
         heading3: {
-          run: { font: headingFont.docx, size: halfPoints(profile.bodyFontSize * 1.1), bold: true },
+          run: {
+            font: headingFont.docx,
+            size: halfPoints(profile.bodyFontSize * 1.1),
+            bold: true,
+          },
           paragraph: { spacing: { before: twips(14), after: twips(6) } },
         },
       },
@@ -189,7 +209,14 @@ export async function renderDocx(
               format: LevelFormat.DECIMAL,
               text: "%1.",
               alignment: AlignmentType.START,
-              style: { paragraph: { indent: { left: convertInchesToTwip(0.5), hanging: convertInchesToTwip(0.25) } } },
+              style: {
+                paragraph: {
+                  indent: {
+                    left: convertInchesToTwip(0.5),
+                    hanging: convertInchesToTwip(0.25),
+                  },
+                },
+              },
             },
           ],
         },
@@ -296,7 +323,10 @@ function renderBlock(block: BlockNode, profile: FormatProfile, bodyFont: string)
   }
 }
 
-function toRun(run: { text: string; bold?: boolean; italic?: boolean }, font: string): DocxTextRun {
+function toRun(
+  run: { text: string; bold?: boolean; italic?: boolean },
+  font: string,
+): DocxTextRun {
   return new DocxTextRun({
     text: run.text,
     bold: run.bold,

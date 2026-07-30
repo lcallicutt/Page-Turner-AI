@@ -124,9 +124,7 @@ export default async function ManuscriptReviewPage({
 
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold">
-            {project.selectedTitle ?? project.title}
-          </h1>
+          <h1 className="text-2xl font-semibold">{project.selectedTitle ?? project.title}</h1>
           {project.selectedSubtitle ? (
             <p className="text-muted-foreground">{project.selectedSubtitle}</p>
           ) : null}
@@ -335,7 +333,10 @@ function Step({ done, label }: { done: boolean; label: string }) {
     <li className="flex items-center gap-2">
       {/* Shape as well as colour, so the state does not depend on seeing hue. */}
       {done ? (
-        <Check className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden />
+        <Check
+          className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400"
+          aria-hidden
+        />
       ) : (
         <span
           aria-hidden

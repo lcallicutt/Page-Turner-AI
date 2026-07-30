@@ -88,7 +88,10 @@ export const DEFAULT_HEADING_FONT = "sans-default";
  * the default produces a slightly different-looking book; throwing
  * produces no book at all.
  */
-export function resolveFont(key: string | null | undefined, fallback = DEFAULT_BODY_FONT): FontDefinition {
+export function resolveFont(
+  key: string | null | undefined,
+  fallback = DEFAULT_BODY_FONT,
+): FontDefinition {
   return (
     AVAILABLE_FONTS.find((font) => font.key === key) ??
     AVAILABLE_FONTS.find((font) => font.key === fallback) ??

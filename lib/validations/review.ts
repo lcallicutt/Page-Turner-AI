@@ -133,10 +133,7 @@ export const styleSheetSchema = z.object({
 // ---------------------------------------------------------------------------
 
 export const replacementOptionsSchema = z.object({
-  search: z
-    .string()
-    .min(2, "Search for at least 2 characters.")
-    .max(REVIEW_LIMITS.searchTerm),
+  search: z.string().min(2, "Search for at least 2 characters.").max(REVIEW_LIMITS.searchTerm),
   replacement: z.string().max(REVIEW_LIMITS.replacementTerm),
   caseSensitive: z.boolean(),
   wholeWord: z.boolean(),

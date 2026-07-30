@@ -130,9 +130,9 @@ export default async function ExportDetailPage({
             </Button>
             {stale ? (
               <p className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm dark:border-amber-900 dark:bg-amber-950/40">
-                Your manuscript has changed since this file was made. It is still exactly
-                what you generated — it just is not your latest text. Generate a fresh copy
-                below if you need the current version.
+                Your manuscript has changed since this file was made. It is still exactly what
+                you generated — it just is not your latest text. Generate a fresh copy below if
+                you need the current version.
               </p>
             ) : (
               <p className="text-muted-foreground text-sm">
@@ -146,8 +146,8 @@ export default async function ExportDetailPage({
           <CardHeader>
             <CardTitle className="text-base">The file has been deleted</CardTitle>
             <CardDescription>
-              The record of this export is kept so you can see it happened and what it
-              checked. Your manuscript was never affected.
+              The record of this export is kept so you can see it happened and what it checked.
+              Your manuscript was never affected.
             </CardDescription>
           </CardHeader>
         </Card>
@@ -174,7 +174,10 @@ export default async function ExportDetailPage({
                   <span>
                     {check.message}
                     {check.locationReference ? (
-                      <span className="text-muted-foreground"> — {check.locationReference}</span>
+                      <span className="text-muted-foreground">
+                        {" "}
+                        — {check.locationReference}
+                      </span>
                     ) : null}
                     <span className="sr-only"> (did not pass)</span>
                   </span>
@@ -209,17 +212,13 @@ export default async function ExportDetailPage({
           ) : null}
 
           <p className="text-muted-foreground text-xs">
-            These checks look for problems in the file PageTurner produced. Whether a
-            retailer accepts it is their decision, and nothing here can promise that.
+            These checks look for problems in the file PageTurner produced. Whether a retailer
+            accepts it is their decision, and nothing here can promise that.
           </p>
         </CardContent>
       </Card>
 
-      <ExportActions
-        exportId={job.id}
-        projectId={projectId}
-        fileDeleted={job.fileDeleted}
-      />
+      <ExportActions exportId={job.id} projectId={projectId} fileDeleted={job.fileDeleted} />
     </div>
   );
 }

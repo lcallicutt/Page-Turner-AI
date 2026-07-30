@@ -216,7 +216,6 @@ export function findPreset(key: string | null | undefined): FormatPreset | null 
 
 /** The profile used when an author has not configured one. */
 export function defaultPresetSettings(): FormatPreset["settings"] {
-  return (
-    FORMAT_PRESETS.find((preset) => preset.settings.isDefault) ?? FORMAT_PRESETS[1]
-  ).settings;
+  return (FORMAT_PRESETS.find((preset) => preset.settings.isDefault) ?? FORMAT_PRESETS[1])
+    .settings;
 }

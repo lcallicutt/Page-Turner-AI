@@ -84,7 +84,9 @@ export const formatProfiles = pgTable(
     paragraphSpacing: real("paragraph_spacing").notNull().default(0),
     paragraphIndent: real("paragraph_indent").notNull().default(18),
 
-    chapterStartStyle: chapterStartStyleEnum("chapter_start_style").notNull().default("new-page"),
+    chapterStartStyle: chapterStartStyleEnum("chapter_start_style")
+      .notNull()
+      .default("new-page"),
     chapterTitleAlignment: alignmentEnum("chapter_title_alignment").notNull().default("left"),
     pageNumberPosition: pageNumberPositionEnum("page_number_position")
       .notNull()

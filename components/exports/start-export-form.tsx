@@ -109,8 +109,8 @@ export function StartExportForm({
 
       {mode === "final" && blockingFindings > 0 ? (
         <p className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm dark:border-amber-900 dark:bg-amber-950/40">
-          You have {blockingFindings} blocking issue{blockingFindings === 1 ? "" : "s"} open.
-          A final export will refuse to run until they are dealt with.
+          You have {blockingFindings} blocking issue{blockingFindings === 1 ? "" : "s"} open. A
+          final export will refuse to run until they are dealt with.
         </p>
       ) : null}
 
@@ -137,8 +137,8 @@ export function StartExportForm({
               Not exported
             </CardTitle>
             <CardDescription>
-              These checks did not pass, so no file was produced. Fix them, or export a
-              draft instead.
+              These checks did not pass, so no file was produced. Fix them, or export a draft
+              instead.
             </CardDescription>
           </CardHeader>
           <CardContent>

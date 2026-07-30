@@ -203,8 +203,22 @@ deliberately reintroduced and the suite re-run:
 | Stale write swallowed instead of failing      | 2 (edit preserved, slot refunded)                |
 | Manuscript API routes removed from middleware | 6 (all endpoint 401s)                            |
 
+Phase 5 added:
+
+| Bug reintroduced                                          | Tests that failed       |
+| --------------------------------------------------------- | ----------------------- |
+| Empty cover-brief sections filled with plausible text     | 4                       |
+| Foreign chapter id falls back to the whole book           | 1                       |
+| Review scope recorded as every chapter, not what was sent | 1 (after strengthening) |
+| `buildStorageKey` allowed a dot run                       | 1                       |
+| pdfkit given an explicit `Author: undefined`              | 1                       |
+
 This caught two vacuous tests in Phase 3 that passed against the buggy
-implementation. It is cheap and worth doing every time.
+implementation, and in Phase 5 caught one **weak** test: the
+review-scope break initially slipped through because the scoped-run test
+only asserted on the returned figure, not on the stored `chapter_scope`.
+The test was strengthened until the break failed. It is cheap and worth
+doing every time.
 
 ## A gap worth remembering
 
@@ -215,3 +229,25 @@ one that worked. The lesson generalizes: a test double that is _more_
 capable than production hides exactly the bugs worth finding. Where a
 behaviour depends on the driver rather than on SQL, assert on the driver
 itself — `tests/unit/db-driver.test.ts` does.
+
+## Phase 5 suites
+
+| File                                                 | Covers                                           |
+| ---------------------------------------------------- | ------------------------------------------------ |
+| `tests/unit/manuscript-assembly.test.ts`             | The canonical document, TOC, and checksums       |
+| `tests/unit/deterministic-checks.test.ts`            | Placeholder, repetition, and length checks       |
+| `tests/unit/review-batching.test.ts`                 | Batch planning and the never-drop-a-chapter rule |
+| `tests/unit/exports-renderers.test.ts`               | Real DOCX and PDF bytes                          |
+| `tests/unit/export-file-naming.test.ts`              | Slugs, reserved names, and traversal             |
+| `tests/unit/editing-progress.test.ts`                | The 10-point editing stage                       |
+| `tests/unit/cover-brief.test.ts`                     | The brief invents nothing                        |
+| `tests/integration/exports.integration.test.ts`      | The pipeline against real PostgreSQL             |
+| `tests/integration/find-replace.integration.test.ts` | Preview, confirm, and recoverability             |
+| `tests/integration/review.integration.test.ts`       | The review runtime and its coverage honesty      |
+| `tests/e2e/editing.spec.ts`                          | 40 flows over the ten routes and two endpoints   |
+
+The generated files are also verified with tools outside the app —
+`file(1)`, Python `zipfile` walking the DOCX parts, and a structural PDF
+parse checking the xref, the page count, and the absence of `/FontFile`.
+A renderer test that only asserts on the renderer's own output cannot
+tell you the file opens.

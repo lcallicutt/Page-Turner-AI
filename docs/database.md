@@ -301,7 +301,36 @@ and every `word_count` column is written only by server code that
 recomputed it from the stored content — a count sent by a browser is
 never stored.
 
+## Phase 5 editing and export tables
+
+| Table                     | Holds                                                                               |
+| ------------------------- | ----------------------------------------------------------------------------------- |
+| `manuscript_documents`    | A derived snapshot of one assembled book — provenance, not a second source of truth |
+| `manuscript_findings`     | One thing worth the author's attention; advice, never an edit                       |
+| `manuscript_review_runs`  | What a pass actually covered, including `chapter_scope` and `batch_count`           |
+| `manuscript_style_sheets` | The book's house style, read by checks and by AI reviews alike                      |
+| `front_matter_items`      | Title page, copyright, dedication, and the rest                                     |
+| `back_matter_items`       | Bio, resources, next steps, review request                                          |
+| `format_profiles`         | Typography and layout, applied to an assembled document by a renderer               |
+| `export_jobs`             | One generated file, its checks, and the manuscript checksum it came from            |
+| `export_validations`      | Every check run on an export — the passing ones too                                 |
+
+Migrations `0006` (the nine tables and the `manuscripts` columns), `0007`
+(Phase 5 activity types), `0008` (the `manuscript-review` and
+`chapter-digest` generation kinds).
+
+Three details worth knowing:
+
+- **`manuscript_review_runs.chapter_scope` is a uuid array**, written
+  from the chapters actually sent to a provider. It is what lets the UI
+  say "read 8 of 12 chapters" instead of implying a full review.
+- **Matter tables carry a unique index on `(manuscript_id, sort_order)`**,
+  so reordering renumbers the whole list in one transaction rather than
+  swapping two rows and tripping the constraint halfway.
+- **Generated files are not stored in PostgreSQL.** `export_jobs` holds a
+  `file_reference` into blob storage; see `docs/export-storage.md`.
+
 ## Deliberately deferred
 
-Export artefacts, publishing metadata, and payment tables arrive in later
-phases alongside the features that use them.
+Publishing metadata and payment tables arrive in later phases alongside
+the features that use them.

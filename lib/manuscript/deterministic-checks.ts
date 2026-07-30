@@ -1,8 +1,4 @@
-import type {
-  AssembledDocument,
-  AssemblyIssue,
-  DocumentSection,
-} from "./document-types";
+import type { AssembledDocument, AssemblyIssue, DocumentSection } from "./document-types";
 import { blocksToPlainText, runsToText } from "./parse-blocks";
 import type { ManuscriptStyleSheet } from "@/db/schema";
 
@@ -53,7 +49,10 @@ export interface CheckFinding {
 const PLACEHOLDER_PATTERNS: { pattern: RegExp; label: string }[] = [
   { pattern: /\[AUTHOR:[^\]]*\]/gi, label: "an AI-left placeholder for your own material" },
   { pattern: /\[(add|insert|write|include)\s+[^\]]{1,80}\]/gi, label: "a bracketed reminder" },
-  { pattern: /\[(source needed|citation needed|add citation|add source)\]/gi, label: "a missing source marker" },
+  {
+    pattern: /\[(source needed|citation needed|add citation|add source)\]/gi,
+    label: "a missing source marker",
+  },
   { pattern: /\[(tk|tbd|todo)\]/gi, label: "a to-do marker" },
   // Bare markers, but only as standalone words — "TODO" inside "TODOs are
   // a productivity trap" is prose about to-dos, not a to-do.
@@ -120,7 +119,12 @@ function fromAssemblyIssues(
           : issue.type === "duplicate-toc-entry"
             ? "duplicate-heading"
             : "malformed-content",
-    severity: issue.severity === "blocking" ? "blocking" : issue.severity === "warning" ? "medium" : "info",
+    severity:
+      issue.severity === "blocking"
+        ? "blocking"
+        : issue.severity === "warning"
+          ? "medium"
+          : "info",
     title:
       issue.type === "empty-chapter"
         ? "Chapter has no content"
@@ -134,7 +138,9 @@ function fromAssemblyIssues(
     description: issue.message,
     originalText: null,
     suggestedText: null,
-    locationReference: issue.sectionId ? (titleOf.get(issue.sectionId) ?? issue.sectionId) : null,
+    locationReference: issue.sectionId
+      ? (titleOf.get(issue.sectionId) ?? issue.sectionId)
+      : null,
     sourceId: issue.sourceId,
     requiresAuthorJudgment: false,
   }));
@@ -358,7 +364,10 @@ function checkChapterRequirements(
       .join(" ")
       .toLowerCase();
 
-    if (requirement.needsConclusion && !/\b(in short|to sum|summar|conclusion|recap|takeaway|what this means)\b/.test(tail)) {
+    if (
+      requirement.needsConclusion &&
+      !/\b(in short|to sum|summar|conclusion|recap|takeaway|what this means)\b/.test(tail)
+    ) {
       findings.push({
         findingType: "weak-conclusion",
         severity: "low",
@@ -372,7 +381,10 @@ function checkChapterRequirements(
       });
     }
 
-    if (requirement.needsCallToAction && !/\b(try|start|do this|next step|action|exercise|practice|apply)\b/.test(tail)) {
+    if (
+      requirement.needsCallToAction &&
+      !/\b(try|start|do this|next step|action|exercise|practice|apply)\b/.test(tail)
+    ) {
       findings.push({
         findingType: "missing-key-point",
         severity: "low",
@@ -436,7 +448,9 @@ function checkRepeatedPhrases(document: AssembledDocument): CheckFinding[] {
 
   // Longest first, and capped: a book will always have some repeated
   // six-word runs, and a hundred info findings buries the useful ones.
-  return findings.sort((a, b) => (b.originalText?.length ?? 0) - (a.originalText?.length ?? 0)).slice(0, 15);
+  return findings
+    .sort((a, b) => (b.originalText?.length ?? 0) - (a.originalText?.length ?? 0))
+    .slice(0, 15);
 }
 
 /** Consistency checks driven by the author's own style sheet. */

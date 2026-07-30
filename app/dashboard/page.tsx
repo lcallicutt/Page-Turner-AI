@@ -1,14 +1,6 @@
 import Link from "next/link";
 import { currentUser } from "@clerk/nextjs/server";
-import {
-  ArrowRight,
-  BookOpen,
-  Crown,
-  FileDown,
-  Library,
-  PenLine,
-  Plus,
-} from "lucide-react";
+import { ArrowRight, BookOpen, Crown, FileDown, Library, PenLine, Plus } from "lucide-react";
 
 import { requireAuth } from "@/lib/auth/require-user";
 import { getCurrentUserId } from "@/lib/auth/current-user";
@@ -164,8 +156,8 @@ export default async function DashboardOverviewPage() {
             <CardContent className="flex flex-col gap-3">
               {editingTotals.blockingFindings > 0 ? (
                 <p className="text-sm">
-                  {editingTotals.blockingFindings} would appear in a published book, such as
-                  an unresolved placeholder.
+                  {editingTotals.blockingFindings} would appear in a published book, such as an
+                  unresolved placeholder.
                 </p>
               ) : null}
               <Button variant="outline" size="sm" asChild className="self-start">

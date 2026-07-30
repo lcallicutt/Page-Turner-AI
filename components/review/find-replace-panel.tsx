@@ -140,8 +140,8 @@ export function FindReplacePanel({ projectId }: { projectId: string }) {
         <CardHeader>
           <CardTitle className="text-base">Find and replace</CardTitle>
           <CardDescription>
-            Searches the words you wrote, not the markup. Nothing changes until you have
-            seen a preview and confirmed it.
+            Searches the words you wrote, not the markup. Nothing changes until you have seen a
+            preview and confirmed it.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -198,8 +198,8 @@ export function FindReplacePanel({ projectId }: { projectId: string }) {
           </div>
 
           <p className="text-muted-foreground text-xs">
-            Plain text only — no patterns or wildcards. With &ldquo;whole words&rdquo; off,
-            a search for <code>book</code> also matches inside <code>bookmark</code>.
+            Plain text only — no patterns or wildcards. With &ldquo;whole words&rdquo; off, a
+            search for <code>book</code> also matches inside <code>bookmark</code>.
           </p>
 
           <Button onClick={runPreview} disabled={busy !== null || search.trim().length < 2}>
@@ -302,8 +302,8 @@ export function FindReplacePanel({ projectId }: { projectId: string }) {
 
             {selectedCount > 0 ? (
               <p className="text-muted-foreground text-sm">
-                Every changed chapter is snapshotted first, so you can restore any of them
-                from its version history.
+                Every changed chapter is snapshotted first, so you can restore any of them from
+                its version history.
               </p>
             ) : null}
 

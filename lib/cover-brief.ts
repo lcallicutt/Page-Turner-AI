@@ -138,10 +138,7 @@ export function buildCoverBrief(
   const sections: BriefSection[] = [
     {
       heading: "The book",
-      lines: [
-        project.selectedTitle ?? project.title,
-        ...clean(project.selectedSubtitle),
-      ],
+      lines: [project.selectedTitle ?? project.title, ...clean(project.selectedSubtitle)],
       missing: project.selectedTitle
         ? undefined
         : {
@@ -171,10 +168,7 @@ export function buildCoverBrief(
     },
     {
       heading: "The promise",
-      lines: [
-        ...clean(plan?.coreBookPromise),
-        ...clean(positioning?.suggestedPromise),
-      ],
+      lines: [...clean(plan?.coreBookPromise), ...clean(positioning?.suggestedPromise)],
       missing: {
         message: "A cover works backwards from what the book promises.",
         href: `${base}/plan`,

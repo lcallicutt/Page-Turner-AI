@@ -288,9 +288,8 @@ export default async function ProjectOverviewPage({
             </Button>
           </div>
           <CardDescription>
-            Sharpen your positioning, choose a title, build your outline, write the
-            chapters, then edit and export — each tool works from what you&apos;ve already
-            written.
+            Sharpen your positioning, choose a title, build your outline, write the chapters,
+            then edit and export — each tool works from what you&apos;ve already written.
           </CardDescription>
         </CardHeader>
         <CardContent>

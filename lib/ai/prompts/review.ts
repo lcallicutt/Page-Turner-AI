@@ -118,9 +118,7 @@ function chapterBlocks(sections: DocumentSection[]): string {
   return sections
     .map((section) => {
       const label =
-        section.number !== null
-          ? `Chapter ${section.number}: ${section.title}`
-          : section.title;
+        section.number !== null ? `Chapter ${section.number}: ${section.title}` : section.title;
       return userDataBlock(label, blocksToPlainText(section.blocks), 14000);
     })
     .filter(Boolean)

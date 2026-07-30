@@ -155,7 +155,12 @@ export async function previewReplacement(
 
 export type ApplyOutcome =
   | { kind: "no-chapters" }
-  | { kind: "changed"; chaptersChanged: number; occurrencesReplaced: number; skipped: string[] };
+  | {
+      kind: "changed";
+      chaptersChanged: number;
+      occurrencesReplaced: number;
+      skipped: string[];
+    };
 
 /**
  * Apply a replacement to the chapters the author confirmed.
@@ -266,7 +271,11 @@ export function replaceInRichText(
 function preserveCase(match: string, options: ReplacementOptions): string {
   if (options.caseSensitive) return options.replacement;
   const firstChar = match.charAt(0);
-  if (firstChar && firstChar === firstChar.toUpperCase() && firstChar !== firstChar.toLowerCase()) {
+  if (
+    firstChar &&
+    firstChar === firstChar.toUpperCase() &&
+    firstChar !== firstChar.toLowerCase()
+  ) {
     return options.replacement.charAt(0).toUpperCase() + options.replacement.slice(1);
   }
   return options.replacement;

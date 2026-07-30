@@ -32,8 +32,7 @@ import {
 
 export type Matter = "front" | "back";
 
-const tableFor = (matter: Matter) =>
-  matter === "front" ? frontMatterItems : backMatterItems;
+const tableFor = (matter: Matter) => (matter === "front" ? frontMatterItems : backMatterItems);
 
 export async function listMatter(
   manuscriptId: string,
@@ -50,9 +49,7 @@ export async function listMatter(
 }
 
 export type AddMatterOutcome =
-  | { kind: "not-found" }
-  | { kind: "duplicate" }
-  | { kind: "added"; id: string };
+  { kind: "not-found" } | { kind: "duplicate" } | { kind: "added"; id: string };
 
 /**
  * Add a page, seeded from its template.
@@ -148,9 +145,7 @@ export async function updateMatterItem(
     .set({
       ...(fields.title !== undefined ? { title: fields.title.trim() || "Untitled" } : {}),
       // Sanitized here, at the write path — never by the caller.
-      ...(fields.content !== undefined
-        ? { content: sanitizeRichText(fields.content) }
-        : {}),
+      ...(fields.content !== undefined ? { content: sanitizeRichText(fields.content) } : {}),
       ...(fields.isEnabled !== undefined ? { isEnabled: fields.isEnabled } : {}),
       ...(fields.includeInToc !== undefined ? { includeInToc: fields.includeInToc } : {}),
       updatedAt: new Date(),
@@ -226,7 +221,12 @@ export async function moveMatterItem(
     const reordered = [...all];
     [reordered[index], reordered[target]] = [reordered[target], reordered[index]];
 
-    await applyOrder(tx, table, reordered.map((row) => row.id), userId);
+    await applyOrder(
+      tx,
+      table,
+      reordered.map((row) => row.id),
+      userId,
+    );
     return "updated" as const;
   });
 }
@@ -271,7 +271,12 @@ async function renumber(
     .from(table)
     .where(and(eq(table.manuscriptId, manuscriptId), eq(table.userId, userId)))
     .orderBy(asc(table.sortOrder));
-  await applyOrder(tx, table, rows.map((row) => row.id), userId);
+  await applyOrder(
+    tx,
+    table,
+    rows.map((row) => row.id),
+    userId,
+  );
 }
 
 /**

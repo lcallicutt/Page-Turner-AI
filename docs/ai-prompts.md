@@ -120,6 +120,33 @@ stored chapter before building a prompt. Without that, a client could pass
 any text as "the selection" and have it processed under the book's
 context.
 
+### Phase 5: what a review prompt is given
+
+The chapters in this batch as delimited data, bounded per chapter; the
+author's style sheet as delimited data; digests of chapters _not_ in the
+batch; and an explicit scope note stating how many of the book's chapters
+this request contains. The model is told not to raise findings about
+chapters it saw only in summary, and to list in `chapters_reviewed` only
+what it actually read — though nothing downstream trusts that field
+(`docs/manuscript-review.md`).
+
+`REVIEW_RULES` carries the constraints that matter most:
+
+- Quote verbatim, so a finding can be located.
+- `suggested_text` replaces the quoted passage and nothing more.
+- Set `requires_author_judgment` whenever the answer depends on the
+  author's intent, their facts, or their life.
+- Never invent citations, statistics, publication data, testimonials,
+  sales figures, or credentials. A claim that needs a source gets "a
+  source is needed" — not a supplied source, and not an assertion that
+  the claim is false.
+- Write as a thoughtful reader, not as a certified editor. This is not
+  professional editorial review and never claims to be.
+
+The last two exist because an "editor" that cannot distinguish "this
+claim needs a source" from "this claim is false" will confidently tell a
+first-time author their own lived experience is wrong.
+
 ## Output schemas
 
 Structured output schemas live in `lib/ai/schemas/`. They are

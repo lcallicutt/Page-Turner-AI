@@ -240,7 +240,11 @@ describe("pre-export validation", () => {
   });
 
   it("blocks when no chapter has content", () => {
-    const outcome = validateBeforeExport({ ...healthy, document: doc([section(0)]), mode: "draft" });
+    const outcome = validateBeforeExport({
+      ...healthy,
+      document: doc([section(0)]),
+      mode: "draft",
+    });
     expect(canProceed(outcome, "draft")).toBe(false);
   });
 
@@ -248,14 +252,22 @@ describe("pre-export validation", () => {
     const mixed = doc([section(500), section(0, "Unwritten")]);
     // Reading a partial book on a tablet tonight is a legitimate thing to
     // want; publishing one is not.
-    expect(canProceed(validateBeforeExport({ ...healthy, document: mixed, mode: "draft" }), "draft")).toBe(true);
-    expect(canProceed(validateBeforeExport({ ...healthy, document: mixed, mode: "final" }), "final")).toBe(false);
+    expect(
+      canProceed(validateBeforeExport({ ...healthy, document: mixed, mode: "draft" }), "draft"),
+    ).toBe(true);
+    expect(
+      canProceed(validateBeforeExport({ ...healthy, document: mixed, mode: "final" }), "final"),
+    ).toBe(false);
   });
 
   it("lets a draft through with open blocking findings but stops a final", () => {
     const withFindings = { ...healthy, blockingFindingCount: 2 };
-    expect(canProceed(validateBeforeExport({ ...withFindings, mode: "draft" }), "draft")).toBe(true);
-    expect(canProceed(validateBeforeExport({ ...withFindings, mode: "final" }), "final")).toBe(false);
+    expect(canProceed(validateBeforeExport({ ...withFindings, mode: "draft" }), "draft")).toBe(
+      true,
+    );
+    expect(canProceed(validateBeforeExport({ ...withFindings, mode: "final" }), "final")).toBe(
+      false,
+    );
   });
 
   it("blocks a page size no printer would accept", () => {
@@ -264,7 +276,9 @@ describe("pre-export validation", () => {
       profile: profile({ pageWidth: 10, pageHeight: 10 }),
       mode: "draft",
     });
-    expect(outcome.checks.some((c) => c.validationType === "invalid-page-size" && !c.passed)).toBe(true);
+    expect(
+      outcome.checks.some((c) => c.validationType === "invalid-page-size" && !c.passed),
+    ).toBe(true);
     expect(canProceed(outcome, "draft")).toBe(false);
   });
 
@@ -274,7 +288,9 @@ describe("pre-export validation", () => {
       profile: profile({ insideMargin: 400, outsideMargin: 400 }),
       mode: "draft",
     });
-    expect(outcome.checks.some((c) => c.validationType === "invalid-margin" && !c.passed)).toBe(true);
+    expect(outcome.checks.some((c) => c.validationType === "invalid-margin" && !c.passed)).toBe(
+      true,
+    );
   });
 
   it("accepts a reflowable profile with no page geometry", () => {
@@ -302,7 +318,11 @@ describe("post-export validation", () => {
   const checksum = "a".repeat(64);
 
   it("passes a well-formed DOCX", () => {
-    const bytes = Buffer.concat([Buffer.from("PK\u0003\u0004"), Buffer.alloc(2000, 1), Buffer.from("PK\u0005\u0006")]);
+    const bytes = Buffer.concat([
+      Buffer.from("PK\u0003\u0004"),
+      Buffer.alloc(2000, 1),
+      Buffer.from("PK\u0005\u0006"),
+    ]);
     const outcome = validateAfterExport({ bytes, type: "docx", document, checksum });
     expect(outcome.blockingCount).toBe(0);
   });
@@ -323,7 +343,13 @@ describe("post-export validation", () => {
       Buffer.alloc(2000, 32),
       Buffer.from("\ntrailer\n%%EOF\n"),
     ]);
-    const outcome = validateAfterExport({ bytes, type: "pdf", document, pageCount: 5, checksum });
+    const outcome = validateAfterExport({
+      bytes,
+      type: "pdf",
+      document,
+      pageCount: 5,
+      checksum,
+    });
     expect(outcome.blockingCount).toBe(0);
   });
 
@@ -341,7 +367,13 @@ describe("post-export validation", () => {
       Buffer.alloc(2000, 32),
       Buffer.from("\n%%EOF\n"),
     ]);
-    const outcome = validateAfterExport({ bytes, type: "pdf", document, pageCount: 0, checksum });
+    const outcome = validateAfterExport({
+      bytes,
+      type: "pdf",
+      document,
+      pageCount: 0,
+      checksum,
+    });
     expect(outcome.blockingCount).toBeGreaterThan(0);
   });
 

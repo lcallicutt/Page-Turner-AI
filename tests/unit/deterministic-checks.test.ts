@@ -24,7 +24,10 @@ function chapter(
     title,
     number,
     blocks,
-    wordCount: html.replace(/<[^>]*>/g, " ").split(/\s+/).filter(Boolean).length,
+    wordCount: html
+      .replace(/<[^>]*>/g, " ")
+      .split(/\s+/)
+      .filter(Boolean).length,
     includeInToc: true,
     sourceId: `src-${number}`,
     sourceVersion: 1,
@@ -64,7 +67,9 @@ const typeOf = (findings: { findingType: string }[]) => findings.map((f) => f.fi
 describe("placeholder detection", () => {
   it("finds the AI's own [AUTHOR: ...] markers", () => {
     const findings = runDeterministicChecks(
-      makeInput([chapter(1, "One", "<p>Here is where [AUTHOR: add your client story] belongs.</p>")]),
+      makeInput([
+        chapter(1, "One", "<p>Here is where [AUTHOR: add your client story] belongs.</p>"),
+      ]),
     );
     const placeholders = findings.filter((f) => f.findingType === "unresolved-placeholder");
     expect(placeholders).toHaveLength(1);
@@ -76,7 +81,11 @@ describe("placeholder detection", () => {
   it("finds bracketed reminders and bare to-do markers", () => {
     const findings = runDeterministicChecks(
       makeInput([
-        chapter(1, "One", "<p>[Add example] here.</p><p>TODO finish this.</p><p>[Source needed]</p>"),
+        chapter(
+          1,
+          "One",
+          "<p>[Add example] here.</p><p>TODO finish this.</p><p>[Source needed]</p>",
+        ),
       ]),
     );
     expect(findings.filter((f) => f.findingType === "unresolved-placeholder").length).toBe(3);
@@ -132,7 +141,10 @@ describe("duplicate detection", () => {
     const findings = runDeterministicChecks(
       makeInput([
         chapter(1, "One", "<p>Body text here.</p>"),
-        chapter(1, "Different", "<p>Other body text.</p>", { id: "chapter-1b", sourceId: "src-1b" }),
+        chapter(1, "Different", "<p>Other body text.</p>", {
+          id: "chapter-1b",
+          sourceId: "src-1b",
+        }),
       ]),
     );
     const dup = findings.find((f) => f.title === "Two chapters share a number");
@@ -167,7 +179,8 @@ describe("duplicate detection", () => {
 });
 
 describe("repeated paragraphs", () => {
-  const long = "This is a substantial paragraph that says something worth repeating by accident.";
+  const long =
+    "This is a substantial paragraph that says something worth repeating by accident.";
 
   it("catches an adjacent duplicate paragraph", () => {
     const findings = runDeterministicChecks(
@@ -188,7 +201,9 @@ describe("repeated paragraphs", () => {
 
   it("ignores duplicates that are not adjacent", () => {
     const findings = runDeterministicChecks(
-      makeInput([chapter(1, "One", `<p>${long}</p><p>Something else entirely.</p><p>${long}</p>`)]),
+      makeInput([
+        chapter(1, "One", `<p>${long}</p><p>Something else entirely.</p><p>${long}</p>`),
+      ]),
     );
     expect(findings.some((f) => f.title === "Paragraph repeated back to back")).toBe(false);
   });
@@ -213,9 +228,7 @@ describe("chapter length", () => {
         chapterTargets: new Map([["src-1", 30]]),
       }),
     );
-    expect(
-      findings.some((f) => f.title === "Chapter is much longer than planned"),
-    ).toBe(true);
+    expect(findings.some((f) => f.title === "Chapter is much longer than planned")).toBe(true);
   });
 
   it("says nothing when the chapter is near its target", () => {
@@ -305,7 +318,9 @@ describe("repeated phrases across the book", () => {
         chapter(2, "Two", `<p>${phrase} every week.</p><p>${phrase} without fail.</p>`),
       ]),
     );
-    const repeat = findings.find((f) => f.findingType === "repeated-phrase" && f.severity === "info");
+    const repeat = findings.find(
+      (f) => f.findingType === "repeated-phrase" && f.severity === "info",
+    );
     expect(repeat).toBeDefined();
     // Nonfiction reinforces its core ideas on purpose. This is never a
     // problem the tool decides on the author's behalf.
@@ -316,11 +331,17 @@ describe("repeated phrases across the book", () => {
   it("stays quiet for ordinary prose", () => {
     const findings = runDeterministicChecks(
       makeInput([
-        chapter(1, "One", "<p>Every chapter says something completely different from the last.</p>"),
+        chapter(
+          1,
+          "One",
+          "<p>Every chapter says something completely different from the last.</p>",
+        ),
         chapter(2, "Two", "<p>Nothing here repeats what came before it in any way at all.</p>"),
       ]),
     );
-    expect(findings.filter((f) => f.severity === "info" && f.findingType === "repeated-phrase")).toHaveLength(0);
+    expect(
+      findings.filter((f) => f.severity === "info" && f.findingType === "repeated-phrase"),
+    ).toHaveLength(0);
   });
 
   it("caps how many it reports, so useful findings are not buried", () => {
@@ -328,13 +349,17 @@ describe("repeated phrases across the book", () => {
       chapter(i + 1, `Ch ${i + 1}`, `<p>${"the same six word phrase repeated ".repeat(8)}</p>`),
     );
     const findings = runDeterministicChecks(makeInput(sections));
-    expect(findings.filter((f) => f.findingType === "repeated-phrase").length).toBeLessThanOrEqual(15);
+    expect(
+      findings.filter((f) => f.findingType === "repeated-phrase").length,
+    ).toBeLessThanOrEqual(15);
   });
 });
 
 describe("style sheet consistency", () => {
   const styleSheet = {
-    preferredTerms: [{ preferred: "ebook", instead_of: ["e-book", "E-Book"], note: "One word." }],
+    preferredTerms: [
+      { preferred: "ebook", instead_of: ["e-book", "E-Book"], note: "One word." },
+    ],
     prohibitedTerms: ["game-changer"],
     capitalizationRules: [{ term: "pageturner", correct: "PageTurner" }],
     hyphenationRules: null,
@@ -352,7 +377,9 @@ describe("style sheet consistency", () => {
 
   it("flags a term on the avoid list", () => {
     const findings = runDeterministicChecks(
-      makeInput([chapter(1, "One", "<p>This is a real game-changer for you.</p>")], { styleSheet }),
+      makeInput([chapter(1, "One", "<p>This is a real game-changer for you.</p>")], {
+        styleSheet,
+      }),
     );
     expect(findings.some((f) => f.title.includes("avoid list"))).toBe(true);
   });
@@ -435,7 +462,11 @@ describe("a clean manuscript", () => {
   it("produces no blocking findings", () => {
     const findings = runDeterministicChecks(
       makeInput([
-        chapter(1, "Getting Started", "<p>A clean opening chapter with real content in it.</p>"),
+        chapter(
+          1,
+          "Getting Started",
+          "<p>A clean opening chapter with real content in it.</p>",
+        ),
         chapter(2, "Going Deeper", "<p>A second chapter that says something different.</p>"),
       ]),
     );

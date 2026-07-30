@@ -12,10 +12,7 @@ import { findManuscript } from "@/lib/db/manuscript";
 import { assembleManuscript } from "@/lib/manuscript/assemble-manuscript";
 import { defaultPresetSettings } from "@/lib/exports/format-presets";
 import { formatWordCount } from "@/lib/manuscript/stats";
-import {
-  DocumentPreview,
-  PreviewTableOfContents,
-} from "@/components/review/document-preview";
+import { DocumentPreview, PreviewTableOfContents } from "@/components/review/document-preview";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -108,8 +105,8 @@ export default async function PreviewPage({
         </CardHeader>
         <CardContent className="text-muted-foreground text-sm">
           A browser is not a typesetting engine. Order, headings, and what is included are
-          exactly what you will get; line breaks, page breaks, and page counts will differ
-          in the exported file. Generate a DOCX or PDF to see the real thing.
+          exactly what you will get; line breaks, page breaks, and page counts will differ in
+          the exported file. Generate a DOCX or PDF to see the real thing.
         </CardContent>
       </Card>
 

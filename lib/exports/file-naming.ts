@@ -31,9 +31,28 @@ export type ExportFileType = keyof typeof EXTENSIONS;
  * a download the reader's machine rejects.
  */
 const RESERVED_NAMES = new Set([
-  "con", "prn", "aux", "nul",
-  "com1", "com2", "com3", "com4", "com5", "com6", "com7", "com8", "com9",
-  "lpt1", "lpt2", "lpt3", "lpt4", "lpt5", "lpt6", "lpt7", "lpt8", "lpt9",
+  "con",
+  "prn",
+  "aux",
+  "nul",
+  "com1",
+  "com2",
+  "com3",
+  "com4",
+  "com5",
+  "com6",
+  "com7",
+  "com8",
+  "com9",
+  "lpt1",
+  "lpt2",
+  "lpt3",
+  "lpt4",
+  "lpt5",
+  "lpt6",
+  "lpt7",
+  "lpt8",
+  "lpt9",
 ]);
 
 /**
@@ -103,11 +122,7 @@ export function buildExportFileName(parts: FileNameParts): string {
  * cannot guess another's path. The export id is fine *here* — a storage
  * key is never shown to anyone — while the download filename stays clean.
  */
-export function buildStorageKey(
-  userId: string,
-  exportId: string,
-  fileName: string,
-): string {
+export function buildStorageKey(userId: string, exportId: string, fileName: string): string {
   // Both ids come from the database, but they are still normalized: a key
   // is a path, and paths are exactly where an unexpected character hurts.
   const safeUser = userId.replace(/[^a-zA-Z0-9-]/g, "");

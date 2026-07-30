@@ -124,8 +124,8 @@ export function AiReviewPanel({ projectId }: { projectId: string }) {
       <CardHeader>
         <CardTitle className="text-base">Ask for an AI read</CardTitle>
         <CardDescription>
-          One lens at a time. Each run produces notes for you to consider — nothing is
-          changed in your chapters.
+          One lens at a time. Each run produces notes for you to consider — nothing is changed
+          in your chapters.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -141,9 +141,7 @@ export function AiReviewPanel({ projectId }: { projectId: string }) {
               }`}
             >
               <span className="block text-sm font-medium">{option.name}</span>
-              <span className="text-muted-foreground mt-0.5 block text-xs">
-                {option.blurb}
-              </span>
+              <span className="text-muted-foreground mt-0.5 block text-xs">{option.blurb}</span>
             </button>
           ))}
         </div>
@@ -196,15 +194,15 @@ export function AiReviewPanel({ projectId }: { projectId: string }) {
             {result.dropped > 0 ? (
               <p className="text-muted-foreground">
                 {result.dropped} suggestion{result.dropped === 1 ? " was" : "s were"} discarded
-                because {result.dropped === 1 ? "it quoted" : "they quoted"} text that is not
-                in your manuscript.
+                because {result.dropped === 1 ? "it quoted" : "they quoted"} text that is not in
+                your manuscript.
               </p>
             ) : null}
             {result.summary ? <p>{result.summary}</p> : null}
             <p className="text-muted-foreground text-xs">
-              This is a careful reader&apos;s opinion, not professional editorial review,
-              and it cannot verify facts. Anything about your own experience or claims is
-              yours to judge.
+              This is a careful reader&apos;s opinion, not professional editorial review, and it
+              cannot verify facts. Anything about your own experience or claims is yours to
+              judge.
             </p>
           </div>
         ) : null}

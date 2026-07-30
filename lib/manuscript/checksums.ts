@@ -33,9 +33,7 @@ export function computeManuscriptChecksum(input: ChecksumInput): string {
   const parts = [
     `title:${input.title}`,
     `subtitle:${input.subtitle ?? ""}`,
-    ...input.chapters
-      .map((chapter) => `ch:${chapter.id}:${chapter.version}`)
-      .sort(),
+    ...input.chapters.map((chapter) => `ch:${chapter.id}:${chapter.version}`).sort(),
     ...input.frontMatter.map((item) => `fm:${item.id}:${item.updatedAt}`).sort(),
     ...input.backMatter.map((item) => `bm:${item.id}:${item.updatedAt}`).sort(),
   ];

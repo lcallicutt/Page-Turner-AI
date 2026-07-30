@@ -26,15 +26,16 @@ vi.mock("@/lib/db", () => ({ getDb: () => db }));
 
 const { applyReplacement, previewReplacement, replaceInRichText } =
   await import("@/lib/manuscript/find-replace");
-const {
-  countFindings,
-  listFindings,
-  replaceDeterministicFindings,
-  setFindingStatus,
-} = await import("@/lib/manuscript/findings-service");
+const { countFindings, listFindings, replaceDeterministicFindings, setFindingStatus } =
+  await import("@/lib/manuscript/findings-service");
 const { findOwnedChapter } = await import("@/lib/db/manuscript");
 
-const OPTIONS = { search: "ebook", replacement: "e-book", caseSensitive: false, wholeWord: true };
+const OPTIONS = {
+  search: "ebook",
+  replacement: "e-book",
+  caseSensitive: false,
+  wholeWord: true,
+};
 
 describeIfDb("find/replace and findings against a real database", () => {
   let ownerId: string;
@@ -167,7 +168,9 @@ describeIfDb("find/replace and findings against a real database", () => {
         caseSensitive: false,
         wholeWord: true,
       });
-      const matched = preview.chapters.flatMap((c) => c.samples.map((s) => s.match.toLowerCase()));
+      const matched = preview.chapters.flatMap((c) =>
+        c.samples.map((s) => s.match.toLowerCase()),
+      );
       expect(matched.every((m) => m === "book")).toBe(true);
       expect(preview.totalOccurrences).toBe(1);
     });
@@ -429,9 +432,13 @@ describeIfDb("find/replace and findings against a real database", () => {
         finding({ severity: "blocking", originalText: "a" }),
         finding({ severity: "low", originalText: "b" }),
       ]);
-      expect(await listFindings(manuscriptId, ownerId, { severity: ["blocking"] })).toHaveLength(1);
+      expect(
+        await listFindings(manuscriptId, ownerId, { severity: ["blocking"] }),
+      ).toHaveLength(1);
       expect(await listFindings(manuscriptId, ownerId, { status: ["open"] })).toHaveLength(2);
-      expect(await listFindings(manuscriptId, ownerId, { status: ["dismissed"] })).toHaveLength(0);
+      expect(await listFindings(manuscriptId, ownerId, { status: ["dismissed"] })).toHaveLength(
+        0,
+      );
     });
 
     it("marks deterministic findings as certain rather than inferred", async () => {

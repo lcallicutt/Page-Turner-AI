@@ -172,7 +172,9 @@ describeIfDb("Phase 5 export pipeline against a real database", () => {
 
       expect(outcome.size).toBeGreaterThan(1000);
       // No database id leaks into something the author will email around.
-      expect(outcome.fileName).toMatch(/^the-managers-first-90-days-draft-\d{4}-\d{2}-\d{2}\.docx$/);
+      expect(outcome.fileName).toMatch(
+        /^the-managers-first-90-days-draft-\d{4}-\d{2}-\d{2}\.docx$/,
+      );
 
       const job = await findOwnedExport(outcome.exportId, ownerId);
       expect(job?.status).toBe("completed");
@@ -183,7 +185,12 @@ describeIfDb("Phase 5 export pipeline against a real database", () => {
     });
 
     it("stores a file the author can actually open", async () => {
-      const outcome = await runExport({ projectId, userId: ownerId, type: "docx", mode: "draft" });
+      const outcome = await runExport({
+        projectId,
+        userId: ownerId,
+        type: "docx",
+        mode: "draft",
+      });
       if (outcome.kind !== "completed") throw new Error("expected completion");
 
       const file = await readExportFile(outcome.exportId, ownerId);
@@ -197,7 +204,12 @@ describeIfDb("Phase 5 export pipeline against a real database", () => {
     });
 
     it("produces a valid PDF", async () => {
-      const outcome = await runExport({ projectId, userId: ownerId, type: "pdf", mode: "draft" });
+      const outcome = await runExport({
+        projectId,
+        userId: ownerId,
+        type: "pdf",
+        mode: "draft",
+      });
       expect(outcome.kind).toBe("completed");
       if (outcome.kind !== "completed") return;
 
@@ -207,7 +219,12 @@ describeIfDb("Phase 5 export pipeline against a real database", () => {
     });
 
     it("records every validation check, passing ones included", async () => {
-      const outcome = await runExport({ projectId, userId: ownerId, type: "docx", mode: "draft" });
+      const outcome = await runExport({
+        projectId,
+        userId: ownerId,
+        type: "docx",
+        mode: "draft",
+      });
       if (outcome.kind !== "completed") throw new Error("expected completion");
 
       const checks = await listExportValidations(outcome.exportId, ownerId);
@@ -254,14 +271,24 @@ describeIfDb("Phase 5 export pipeline against a real database", () => {
         })
         .returning({ id: schema.manuscriptFindings.id });
 
-      const outcome = await runExport({ projectId, userId: ownerId, type: "docx", mode: "final" });
+      const outcome = await runExport({
+        projectId,
+        userId: ownerId,
+        type: "docx",
+        mode: "final",
+      });
       expect(outcome.kind).toBe("blocked");
       if (outcome.kind === "blocked") {
         expect(outcome.checks.some((c) => c.validationType === "blocking-finding")).toBe(true);
       }
 
       // A draft still goes through — reading a work in progress is fine.
-      const draft = await runExport({ projectId, userId: ownerId, type: "docx", mode: "draft" });
+      const draft = await runExport({
+        projectId,
+        userId: ownerId,
+        type: "docx",
+        mode: "draft",
+      });
       expect(draft.kind).toBe("completed");
 
       await db!
@@ -270,7 +297,12 @@ describeIfDb("Phase 5 export pipeline against a real database", () => {
     });
 
     it("allows a final export once the blocking finding is resolved", async () => {
-      const outcome = await runExport({ projectId, userId: ownerId, type: "docx", mode: "final" });
+      const outcome = await runExport({
+        projectId,
+        userId: ownerId,
+        type: "docx",
+        mode: "final",
+      });
       expect(outcome.kind).toBe("completed");
       if (outcome.kind !== "completed") return;
       // A final export is not labelled a draft in its filename.
@@ -327,7 +359,12 @@ describeIfDb("Phase 5 export pipeline against a real database", () => {
         .set({ content: "<p>Rewritten opening.</p>", currentVersion: 2, wordCount: 2 })
         .where(eq(schema.manuscriptChapters.id, chapterIds[0]));
 
-      const second = await runExport({ projectId, userId: ownerId, type: "pdf", mode: "draft" });
+      const second = await runExport({
+        projectId,
+        userId: ownerId,
+        type: "pdf",
+        mode: "draft",
+      });
       if (second.kind !== "completed") throw new Error("expected completion");
       expect(second.exportId).not.toBe(first.exportId);
 
@@ -365,7 +402,12 @@ describeIfDb("Phase 5 export pipeline against a real database", () => {
 
   describe("deletion", () => {
     it("removes the file, keeps the audit row, and leaves the manuscript alone", async () => {
-      const outcome = await runExport({ projectId, userId: ownerId, type: "docx", mode: "draft" });
+      const outcome = await runExport({
+        projectId,
+        userId: ownerId,
+        type: "docx",
+        mode: "draft",
+      });
       if (outcome.kind !== "completed") throw new Error("expected completion");
 
       const before = await db!
@@ -391,7 +433,12 @@ describeIfDb("Phase 5 export pipeline against a real database", () => {
     });
 
     it("cannot be deleted by a non-owner", async () => {
-      const outcome = await runExport({ projectId, userId: ownerId, type: "docx", mode: "draft" });
+      const outcome = await runExport({
+        projectId,
+        userId: ownerId,
+        type: "docx",
+        mode: "draft",
+      });
       if (outcome.kind !== "completed") throw new Error("expected completion");
 
       expect(await deleteExport(outcome.exportId, intruderId)).toBe("not-found");
@@ -416,7 +463,12 @@ describeIfDb("Phase 5 export pipeline against a real database", () => {
     });
 
     it("gives a non-owner the same not-found as a missing export", async () => {
-      const outcome = await runExport({ projectId, userId: ownerId, type: "docx", mode: "draft" });
+      const outcome = await runExport({
+        projectId,
+        userId: ownerId,
+        type: "docx",
+        mode: "draft",
+      });
       if (outcome.kind !== "completed") throw new Error("expected completion");
 
       expect(await findOwnedExport(outcome.exportId, intruderId)).toBeNull();
@@ -426,7 +478,12 @@ describeIfDb("Phase 5 export pipeline against a real database", () => {
     });
 
     it("refuses to hand a file to a non-owner", async () => {
-      const outcome = await runExport({ projectId, userId: ownerId, type: "docx", mode: "draft" });
+      const outcome = await runExport({
+        projectId,
+        userId: ownerId,
+        type: "docx",
+        mode: "draft",
+      });
       if (outcome.kind !== "completed") throw new Error("expected completion");
       // The ownership check lives in the service, so no route can skip it.
       expect(await readExportFile(outcome.exportId, intruderId)).toBeNull();
@@ -437,7 +494,12 @@ describeIfDb("Phase 5 export pipeline against a real database", () => {
     });
 
     it("shows a non-owner no validation report", async () => {
-      const outcome = await runExport({ projectId, userId: ownerId, type: "docx", mode: "draft" });
+      const outcome = await runExport({
+        projectId,
+        userId: ownerId,
+        type: "docx",
+        mode: "draft",
+      });
       if (outcome.kind !== "completed") throw new Error("expected completion");
       expect(await listExportValidations(outcome.exportId, intruderId)).toEqual([]);
     });
@@ -449,7 +511,12 @@ describeIfDb("Phase 5 export pipeline against a real database", () => {
 
   describe("integrity", () => {
     it("refuses to serve a file whose bytes no longer match its checksum", async () => {
-      const outcome = await runExport({ projectId, userId: ownerId, type: "docx", mode: "draft" });
+      const outcome = await runExport({
+        projectId,
+        userId: ownerId,
+        type: "docx",
+        mode: "draft",
+      });
       if (outcome.kind !== "completed") throw new Error("expected completion");
 
       // Corrupt the stored checksum to simulate the file changing beneath us.
@@ -457,7 +524,10 @@ describeIfDb("Phase 5 export pipeline against a real database", () => {
         .update(schema.exportJobs)
         .set({ checksum: "0".repeat(64) })
         .where(
-          and(eq(schema.exportJobs.id, outcome.exportId), eq(schema.exportJobs.userId, ownerId)),
+          and(
+            eq(schema.exportJobs.id, outcome.exportId),
+            eq(schema.exportJobs.userId, ownerId),
+          ),
         );
 
       // A file that changed is not one to hand back as the author's book.

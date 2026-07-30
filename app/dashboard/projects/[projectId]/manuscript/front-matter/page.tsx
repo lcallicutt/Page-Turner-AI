@@ -68,9 +68,9 @@ export default async function FrontMatterPage({
         <CardContent className="text-muted-foreground space-y-2 text-sm">
           <p>
             The copyright and disclaimer templates are generic starting points, not legal
-            advice, and PageTurner does not register anything on your behalf. Copyright
-            exists in what you write from the moment you write it; a copyright page states
-            your claim rather than creating it.
+            advice, and PageTurner does not register anything on your behalf. Copyright exists
+            in what you write from the moment you write it; a copyright page states your claim
+            rather than creating it.
           </p>
           <p>
             Read every line before you publish it, and take professional advice if your

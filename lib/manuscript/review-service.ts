@@ -27,11 +27,7 @@ import { getAiProvider } from "@/lib/ai/provider";
 import { assembleManuscript } from "./assemble-manuscript";
 import type { DocumentSection } from "./document-types";
 import { blocksToPlainText } from "./parse-blocks";
-import {
-  needsDigestStrategy,
-  planReviewBatches,
-  type ReviewBatch,
-} from "./review-batching";
+import { needsDigestStrategy, planReviewBatches, type ReviewBatch } from "./review-batching";
 import { completeReviewRun, saveAiFindings, startReviewRun } from "./findings-service";
 
 /**
@@ -104,9 +100,7 @@ const SEVERITY_TITLES: Record<string, string> = {
   other: "Worth a look",
 };
 
-export async function runManuscriptReview(
-  input: RunReviewInput,
-): Promise<RunReviewOutcome> {
+export async function runManuscriptReview(input: RunReviewInput): Promise<RunReviewOutcome> {
   const { projectId, userId, reviewType } = input;
 
   const project = await findOwnedProject(projectId, userId);
@@ -254,14 +248,7 @@ export async function runManuscriptReview(
     requiresAuthorJudgment: finding.requires_author_judgment,
   }));
 
-  const saved = await saveAiFindings(
-    manuscript.id,
-    projectId,
-    userId,
-    runId,
-    null,
-    rows,
-  );
+  const saved = await saveAiFindings(manuscript.id, projectId, userId, runId, null, rows);
 
   const status = failedBatches > 0 ? ("partial" as const) : ("completed" as const);
   await completeReviewRun(runId, userId, {
@@ -398,11 +385,7 @@ async function buildDigests(
   return digests;
 }
 
-async function narrowScope(
-  runId: string,
-  userId: string,
-  covered: string[],
-): Promise<void> {
+async function narrowScope(runId: string, userId: string, covered: string[]): Promise<void> {
   await getDb()
     .update(manuscriptReviewRuns)
     .set({ chapterScope: covered })

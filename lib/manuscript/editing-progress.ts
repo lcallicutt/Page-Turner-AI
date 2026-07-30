@@ -74,10 +74,7 @@ export async function calculateEditingState(
     })
     .from(frontMatterItems)
     .where(
-      and(
-        eq(frontMatterItems.manuscriptId, manuscriptId),
-        eq(frontMatterItems.userId, userId),
-      ),
+      and(eq(frontMatterItems.manuscriptId, manuscriptId), eq(frontMatterItems.userId, userId)),
     );
 
   const [back] = await db
@@ -122,12 +119,12 @@ export async function calculateEditingState(
     // Both conventional pages, with content — not merely rows.
     frontMatterReady: (front?.titlePage ?? 0) > 0 && (front?.copyright ?? 0) > 0,
     backMatterReady: (back?.filled ?? 0) > 0,
-    formattingConfigured:
-      (profile?.count ?? 0) > 0 || manuscript?.formattingStatus === "ready",
+    formattingConfigured: (profile?.count ?? 0) > 0 || manuscript?.formattingStatus === "ready",
     // Previewing is a read, so it is inferred from formatting having been
     // configured rather than tracked separately. A dedicated flag would
     // mean writing to the database on every page view.
-    previewed: manuscript?.formattingStatus === "preview_ready" ||
+    previewed:
+      manuscript?.formattingStatus === "preview_ready" ||
       manuscript?.formattingStatus === "ready",
     // A deleted file still counts: the author did successfully export.
     exportedSuccessfully: (exported?.completed ?? 0) > 0,

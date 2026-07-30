@@ -52,9 +52,13 @@ describe("parseBlocks", () => {
   });
 
   it("captures ordered and unordered lists with their items", () => {
-    const blocks = parseBlocks("<ul><li>One</li><li>Two</li></ul><ol><li>First</li></ol>", "s1");
+    const blocks = parseBlocks(
+      "<ul><li>One</li><li>Two</li></ul><ol><li>First</li></ol>",
+      "s1",
+    );
     expect(blocks).toHaveLength(2);
-    if (blocks[0].kind !== "list" || blocks[1].kind !== "list") throw new Error("expected lists");
+    if (blocks[0].kind !== "list" || blocks[1].kind !== "list")
+      throw new Error("expected lists");
     expect(blocks[0].ordered).toBe(false);
     expect(blocks[0].items.map(runsToText)).toEqual(["One", "Two"]);
     expect(blocks[1].ordered).toBe(true);
@@ -63,7 +67,8 @@ describe("parseBlocks", () => {
   it("gives every heading a unique id scoped to its section", () => {
     const a = parseBlocks("<h2>Same</h2>", "chapter-1");
     const b = parseBlocks("<h2>Same</h2>", "chapter-2");
-    if (a[0].kind !== "heading" || b[0].kind !== "heading") throw new Error("expected headings");
+    if (a[0].kind !== "heading" || b[0].kind !== "heading")
+      throw new Error("expected headings");
     // Two chapters with the same heading text must not collide, or the
     // table of contents links both entries to the same place.
     expect(a[0].id).not.toBe(b[0].id);
@@ -116,16 +121,34 @@ function section(overrides: Partial<DocumentSection> = {}): DocumentSection {
 describe("buildTableOfContents", () => {
   it("follows document order across front matter, chapters, and back matter", () => {
     const toc = buildTableOfContents([
-      section({ id: "fm-1", role: "front-matter", itemType: "preface", title: "Preface", number: null }),
+      section({
+        id: "fm-1",
+        role: "front-matter",
+        itemType: "preface",
+        title: "Preface",
+        number: null,
+      }),
       section({ id: "chapter-1", title: "First", number: 1 }),
-      section({ id: "bm-1", role: "back-matter", itemType: "author-bio", title: "About", number: null }),
+      section({
+        id: "bm-1",
+        role: "back-matter",
+        itemType: "author-bio",
+        title: "About",
+        number: null,
+      }),
     ]);
     expect(toc.map((e) => e.title)).toEqual(["Preface", "1. First", "About"]);
   });
 
   it("omits sections not marked for inclusion", () => {
     const toc = buildTableOfContents([
-      section({ id: "fm-1", role: "front-matter", title: "Copyright", includeInToc: false, number: null }),
+      section({
+        id: "fm-1",
+        role: "front-matter",
+        title: "Copyright",
+        includeInToc: false,
+        number: null,
+      }),
       section({ id: "chapter-1", title: "First", number: 1 }),
     ]);
     expect(toc).toHaveLength(1);
@@ -201,7 +224,13 @@ describe("computeManuscriptChecksum", () => {
   });
 
   it("changes when a chapter is edited", () => {
-    const edited = { ...base, chapters: [{ id: "c1", version: 4 }, { id: "c2", version: 1 }] };
+    const edited = {
+      ...base,
+      chapters: [
+        { id: "c1", version: 4 },
+        { id: "c2", version: 1 },
+      ],
+    };
     expect(computeManuscriptChecksum(edited)).not.toBe(computeManuscriptChecksum(base));
   });
 
@@ -214,7 +243,10 @@ describe("computeManuscriptChecksum", () => {
   });
 
   it("changes when matter is enabled or disabled", () => {
-    const withBack = { ...base, backMatter: [{ id: "b1", updatedAt: "2026-07-30T00:00:00.000Z" }] };
+    const withBack = {
+      ...base,
+      backMatter: [{ id: "b1", updatedAt: "2026-07-30T00:00:00.000Z" }],
+    };
     expect(computeManuscriptChecksum(withBack)).not.toBe(computeManuscriptChecksum(base));
   });
 
@@ -313,9 +345,27 @@ describe("validateDocumentStructure", () => {
 
   it("summarizes issues by severity", () => {
     const summary = summarizeIssues([
-      { type: "empty-chapter", severity: "blocking", message: "", sectionId: null, sourceId: null },
-      { type: "empty-matter-item", severity: "warning", message: "", sectionId: null, sourceId: null },
-      { type: "empty-matter-item", severity: "warning", message: "", sectionId: null, sourceId: null },
+      {
+        type: "empty-chapter",
+        severity: "blocking",
+        message: "",
+        sectionId: null,
+        sourceId: null,
+      },
+      {
+        type: "empty-matter-item",
+        severity: "warning",
+        message: "",
+        sectionId: null,
+        sourceId: null,
+      },
+      {
+        type: "empty-matter-item",
+        severity: "warning",
+        message: "",
+        sectionId: null,
+        sourceId: null,
+      },
     ]);
     expect(summary).toEqual({ blocking: 1, warning: 2, info: 0 });
   });
