@@ -18,9 +18,10 @@ import {
 } from "@/lib/planning/progress";
 import { makeChapters, makeFullyAnsweredPlan } from "./factories";
 
-type Chapter = { wordCount: number; status: string };
+type ChapterStatus = "not-started" | "drafting" | "drafted" | "in-review" | "approved";
+type Chapter = { wordCount: number; status: ChapterStatus };
 
-function chapters(...specs: [number, string][]): Chapter[] {
+function chapters(...specs: [number, ChapterStatus][]): Chapter[] {
   return specs.map(([wordCount, status]) => ({ wordCount, status }));
 }
 
