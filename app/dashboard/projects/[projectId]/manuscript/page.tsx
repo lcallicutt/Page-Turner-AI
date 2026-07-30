@@ -1,7 +1,15 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { BookOpen, Check, FileText, Library, PenLine, Settings2 } from "lucide-react";
+import {
+  BookOpen,
+  Check,
+  FileText,
+  Library,
+  ListChecks,
+  PenLine,
+  Settings2,
+} from "lucide-react";
 
 import { requireAuth } from "@/lib/auth/require-user";
 import { getCurrentUserId } from "@/lib/auth/current-user";
@@ -131,6 +139,16 @@ export default async function ManuscriptPage({
               Sources
             </Link>
           </Button>
+          {/* Only offered once something has actually been written —
+              reviewing an empty manuscript wastes the author's time. */}
+          {stats.startedCount > 0 ? (
+            <Button asChild size="sm">
+              <Link href={`/dashboard/projects/${projectId}/manuscript/review`}>
+                <ListChecks className="mr-2 h-4 w-4" />
+                Review &amp; export
+              </Link>
+            </Button>
+          ) : null}
         </div>
       </header>
 

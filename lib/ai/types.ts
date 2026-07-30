@@ -60,8 +60,12 @@ export const GENERATION_WEIGHTS = {
   "tone-adjustment": "small-edit",
   "clarity-improvement": "small-edit",
   "grammar-improvement": "small-edit",
-  "manuscript-review": "chapter",
-  "chapter-digest": "small-edit",
+  // Their own weight rather than "chapter": a review reads chapters, it
+  // does not write one, and the usage page telling an author their
+  // allowance went on "full chapters" when it went on reviews would be
+  // quietly wrong.
+  "manuscript-review": "review",
+  "chapter-digest": "review",
   positioning: "planning",
   titles: "planning",
   outline: "planning",

@@ -9,7 +9,14 @@ import { findOwnedProjectWithPlan, touchProjectOpened } from "@/lib/db/projects"
 import { findAcceptedPositioning } from "@/lib/db/ai";
 import { findManuscript, listChapterSummaries } from "@/lib/db/manuscript";
 import { calculateManuscriptStats, formatWordCount } from "@/lib/manuscript/stats";
-import { calculatePlanningProgress, getStepRequirements } from "@/lib/planning/progress";
+import { calculateEditingState } from "@/lib/manuscript/editing-progress";
+import { countFindings } from "@/lib/manuscript/findings-service";
+import { listExports } from "@/lib/exports/export-service";
+import {
+  calculateEditingCompletion,
+  calculatePlanningProgress,
+  getStepRequirements,
+} from "@/lib/planning/progress";
 import { PLANNING_STEPS } from "@/lib/planning/steps";
 import { BOOK_TYPES, PROJECT_STATUSES } from "@/lib/validations/project";
 import { Badge } from "@/components/ui/badge";
@@ -62,6 +69,17 @@ export default async function ProjectOverviewPage({
         manuscript.targetWordCount,
       )
     : null;
+  // Editing state is derived from stored rows on every render, like every
+  // other progress figure — never from anything the browser sent.
+  const editingState = manuscript
+    ? await calculateEditingState(manuscript.id, projectId, userId)
+    : null;
+  const editingPercent = editingState
+    ? Math.round(calculateEditingCompletion(editingState) * 100)
+    : 0;
+  const findings = manuscript ? await countFindings(manuscript.id, userId) : null;
+  const exports = manuscript ? await listExports(projectId, userId, 3) : [];
+
   const aiSteps = [
     {
       href: `/dashboard/projects/${projectId}/ai-positioning`,
@@ -93,6 +111,15 @@ export default async function ProjectOverviewPage({
         manuscriptStats.chapterCount > 0,
       doneLabel: "Complete",
       inProgress: manuscriptStats !== null && manuscriptStats.startedCount > 0,
+    },
+    {
+      href: `/dashboard/projects/${projectId}/manuscript/review`,
+      title: "Editing, Formatting & Export",
+      // Complete means the whole stage, not merely that a file exists.
+      // Exporting an unreviewed manuscript is not finishing one.
+      done: editingPercent === 100,
+      doneLabel: "Complete",
+      inProgress: editingPercent > 0,
     },
   ];
 
@@ -210,6 +237,43 @@ export default async function ProjectOverviewPage({
         </Card>
       ) : null}
 
+      {editingState !== null && manuscriptStats !== null && manuscriptStats.startedCount > 0 ? (
+        <Card>
+          <CardHeader>
+            <CardTitle asChild>
+              <h2 className="text-lg">Editing and export</h2>
+            </CardTitle>
+            <CardDescription>
+              {findings && findings.open > 0
+                ? `${findings.open} issue${findings.open === 1 ? "" : "s"} to look at`
+                : editingState.reviewRun
+                  ? "Nothing outstanding from your last check"
+                  : "Your manuscript has not been checked yet"}
+              {exports.length > 0
+                ? ` · ${exports.length} export${exports.length === 1 ? "" : "s"} generated`
+                : ""}
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-4">
+            <Progress
+              value={editingPercent}
+              aria-label={`Editing and formatting: ${editingPercent} percent complete`}
+            />
+            <div className="flex flex-wrap gap-2">
+              <Button asChild>
+                <Link href={`/dashboard/projects/${projectId}/manuscript/review`}>
+                  Open the review workspace
+                  <ArrowRight className="size-4" aria-hidden="true" />
+                </Link>
+              </Button>
+              <Button variant="outline" asChild>
+                <Link href={`/dashboard/projects/${projectId}/exports`}>Exports</Link>
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      ) : null}
+
       <Card>
         <CardHeader>
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -224,8 +288,9 @@ export default async function ProjectOverviewPage({
             </Button>
           </div>
           <CardDescription>
-            Sharpen your positioning, choose a title, build your outline, then write the
-            chapters — each tool works from what you&apos;ve already written.
+            Sharpen your positioning, choose a title, build your outline, write the
+            chapters, then edit and export — each tool works from what you&apos;ve already
+            written.
           </CardDescription>
         </CardHeader>
         <CardContent>

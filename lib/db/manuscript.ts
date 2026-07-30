@@ -6,7 +6,9 @@ import {
   chapterSections,
   chapterSourceLinks,
   chapterVersions,
+  exportJobs,
   manuscriptChapters,
+  manuscriptFindings,
   manuscripts,
   projectSources,
   writingProfiles,
@@ -363,4 +365,46 @@ export async function getWritingTotals(
     .where(eq(manuscriptChapters.userId, userId));
 
   return row ?? { words: 0, chapters: 0, approved: 0 };
+}
+
+/**
+ * Editing and export totals across every book this user owns.
+ *
+ * Counted from stored rows, like every other figure the dashboard shows.
+ * Deleted export files still count as exports — the author did export;
+ * they simply cleaned up afterwards.
+ */
+export async function getEditingTotals(
+  userId: string,
+): Promise<{ openFindings: number; blockingFindings: number; exports: number }> {
+  const db = getDb();
+
+  const [findings] = await db
+    .select({
+      open: sql<number>`count(*) filter (where ${manuscriptFindings.status} = 'open')`.mapWith(
+        Number,
+      ),
+      blocking:
+        sql<number>`count(*) filter (where ${manuscriptFindings.status} = 'open' and ${manuscriptFindings.severity} = 'blocking')`.mapWith(
+          Number,
+        ),
+    })
+    .from(manuscriptFindings)
+    .where(eq(manuscriptFindings.userId, userId));
+
+  const [exported] = await db
+    .select({
+      completed:
+        sql<number>`count(*) filter (where ${exportJobs.status} = 'completed' or ${exportJobs.fileDeleted})`.mapWith(
+          Number,
+        ),
+    })
+    .from(exportJobs)
+    .where(eq(exportJobs.userId, userId));
+
+  return {
+    openFindings: findings?.open ?? 0,
+    blockingFindings: findings?.blocking ?? 0,
+    exports: exported?.completed ?? 0,
+  };
 }

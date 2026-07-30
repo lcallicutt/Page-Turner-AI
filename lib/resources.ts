@@ -28,12 +28,17 @@ export const resources: ResourceDefinition[] = [
     actionLabel: "Open Workbook",
   },
   {
+    // Described as what it actually is. The brief generator and the
+    // published cover specifications are real and shipped; a claim to
+    // bundled Canva template files would not be.
     key: "canva-book-cover-pack",
-    name: "Canva Book Cover Pack",
+    name: "Book Cover Brief & Specs",
     description:
-      "Professionally designed, editable Canva cover templates you can customize for your own title and brand.",
-    type: "Template pack",
-    state: "coming_soon",
+      "A cover brief built from what you have already written about your book, plus the ebook and print specifications a designer or a cover tool needs. Nothing in it is invented.",
+    type: "Brief generator",
+    state: "available",
+    href: "/dashboard/resources/cover-brief",
+    actionLabel: "Build My Cover Brief",
   },
   {
     key: "ebook-launch-checklist",

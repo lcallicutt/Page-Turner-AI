@@ -35,6 +35,9 @@ const KIND_LABELS: Record<string, string> = {
   "tone-adjustment": "Tone adjustment",
   "clarity-improvement": "Clarity",
   "grammar-improvement": "Grammar",
+  // Phase 5: manuscript review.
+  "manuscript-review": "Manuscript review",
+  "chapter-digest": "Chapter digest (for a review)",
 };
 
 const STATUS_VARIANTS: Record<string, "default" | "secondary" | "destructive"> = {

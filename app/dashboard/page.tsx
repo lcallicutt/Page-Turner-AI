@@ -1,6 +1,14 @@
 import Link from "next/link";
 import { currentUser } from "@clerk/nextjs/server";
-import { ArrowRight, BookOpen, Crown, Library, PenLine, Plus } from "lucide-react";
+import {
+  ArrowRight,
+  BookOpen,
+  Crown,
+  FileDown,
+  Library,
+  PenLine,
+  Plus,
+} from "lucide-react";
 
 import { requireAuth } from "@/lib/auth/require-user";
 import { getCurrentUserId } from "@/lib/auth/current-user";
@@ -19,7 +27,7 @@ import {
 } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { GettingStartedChecklist } from "@/components/dashboard/getting-started-checklist";
-import { getWritingTotals } from "@/lib/db/manuscript";
+import { getEditingTotals, getWritingTotals } from "@/lib/db/manuscript";
 import { formatWordCount } from "@/lib/manuscript/stats";
 
 type Activity = Awaited<ReturnType<typeof listRecentActivity>>[number];
@@ -36,6 +44,7 @@ export default async function DashboardOverviewPage() {
 
   let activity: Activity[] = [];
   let writingTotals = { words: 0, chapters: 0, approved: 0 };
+  let editingTotals = { openFindings: 0, blockingFindings: 0, exports: 0 };
   if (userId) {
     try {
       activity = await listRecentActivity(userId);
@@ -48,6 +57,11 @@ export default async function DashboardOverviewPage() {
       writingTotals = await getWritingTotals(userId);
     } catch (error) {
       logSafely("dashboard-writing-totals", error);
+    }
+    try {
+      editingTotals = await getEditingTotals(userId);
+    } catch (error) {
+      logSafely("dashboard-editing-totals", error);
     }
   }
 
@@ -129,6 +143,37 @@ export default async function DashboardOverviewPage() {
               <p className="text-muted-foreground text-sm">
                 {writingTotals.approved} of {writingTotals.chapters} chapters approved
               </p>
+            </CardContent>
+          </Card>
+        ) : null}
+
+        {editingTotals.openFindings > 0 || editingTotals.exports > 0 ? (
+          <Card>
+            <CardHeader>
+              <FileDown className="text-primary size-5" aria-hidden="true" />
+              <CardTitle className="mt-2">Editing and export</CardTitle>
+              <CardDescription>
+                {editingTotals.openFindings > 0
+                  ? `${editingTotals.openFindings} issue${editingTotals.openFindings === 1 ? "" : "s"} to look at`
+                  : "Nothing outstanding"}
+                {editingTotals.exports > 0
+                  ? ` · ${editingTotals.exports} export${editingTotals.exports === 1 ? "" : "s"} generated`
+                  : ""}
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="flex flex-col gap-3">
+              {editingTotals.blockingFindings > 0 ? (
+                <p className="text-sm">
+                  {editingTotals.blockingFindings} would appear in a published book, such as
+                  an unresolved placeholder.
+                </p>
+              ) : null}
+              <Button variant="outline" size="sm" asChild className="self-start">
+                <Link href="/dashboard/projects">
+                  Open a book
+                  <ArrowRight className="size-4" aria-hidden="true" />
+                </Link>
+              </Button>
             </CardContent>
           </Card>
         ) : null}
