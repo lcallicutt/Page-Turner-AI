@@ -15,7 +15,6 @@ import { INJECTION_GUARDRAIL } from "@/lib/ai/safety";
 import type {
   ChapterBrief,
   ManuscriptChapter,
-  Project,
   ProjectSource,
   WritingProfile,
 } from "@/db/schema";
