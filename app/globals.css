@@ -105,3 +105,43 @@
     @apply bg-background text-foreground;
   }
 }
+
+/*
+ * Chapter prose.
+ *
+ * Styles exactly the seven tags the stored rich-text subset allows, and
+ * nothing else — if a selector here has no matching tag in
+ * lib/manuscript/rich-text.ts, one of the two is wrong.
+ */
+@layer components {
+  .prose-chapter {
+    @apply text-base leading-7;
+  }
+  .prose-chapter p {
+    @apply mb-4;
+  }
+  .prose-chapter h2 {
+    @apply mt-6 mb-3 text-xl font-semibold first:mt-0;
+  }
+  .prose-chapter h3 {
+    @apply mt-5 mb-2 text-lg font-semibold first:mt-0;
+  }
+  .prose-chapter blockquote {
+    @apply border-muted-foreground/30 text-muted-foreground my-4 border-l-2 pl-4 italic;
+  }
+  .prose-chapter ul {
+    @apply mb-4 list-disc space-y-1 pl-6;
+  }
+  .prose-chapter ol {
+    @apply mb-4 list-decimal space-y-1 pl-6;
+  }
+  .prose-chapter strong {
+    @apply font-semibold;
+  }
+  .prose-chapter em {
+    @apply italic;
+  }
+  .prose-chapter > :last-child {
+    @apply mb-0;
+  }
+}

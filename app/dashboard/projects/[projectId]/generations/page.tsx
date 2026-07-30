@@ -20,6 +20,21 @@ const KIND_LABELS: Record<string, string> = {
   titles: "Title options",
   outline: "Full outline",
   "outline-chapter": "Chapter regeneration",
+  // Phase 4: chapter writing.
+  "chapter-draft-generation": "Chapter draft",
+  "chapter-section-generation": "Section draft",
+  "chapter-introduction-generation": "Chapter introduction",
+  "chapter-conclusion-generation": "Chapter conclusion",
+  "chapter-transition-generation": "Chapter transition",
+  "chapter-summary-generation": "Chapter summary",
+  "rewrite-selection": "Rewrite",
+  "expand-selection": "Expand",
+  "shorten-selection": "Shorten",
+  "simplify-selection": "Simplify",
+  "strengthen-selection": "Strengthen",
+  "tone-adjustment": "Tone adjustment",
+  "clarity-improvement": "Clarity",
+  "grammar-improvement": "Grammar",
 };
 
 const STATUS_VARIANTS: Record<string, "default" | "secondary" | "destructive"> = {

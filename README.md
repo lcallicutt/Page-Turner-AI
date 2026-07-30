@@ -67,6 +67,7 @@ npm run dev                  # http://localhost:3000
 | `docs/security.md`                 | Auth, ownership, validation, logging     |
 | `docs/phase-2-guided-planning.md`  | The guided planning workflow             |
 | `docs/phase-3-ai-outline.md`       | AI positioning, titles, and outlines     |
+| `docs/phase-4-chapter-studio.md`   | Chapter writing, editing, and versions   |
 | `docs/ai-architecture.md`          | Provider abstraction and generation flow |
 | `docs/ai-prompts.md`               | Prompt design and injection defences     |
 | `docs/usage-limits.md`             | Monthly AI usage accounting              |

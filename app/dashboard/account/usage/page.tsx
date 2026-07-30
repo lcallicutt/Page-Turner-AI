@@ -5,7 +5,7 @@ import { ArrowLeft } from "lucide-react";
 
 import { requireAuth } from "@/lib/auth/require-user";
 import { getCurrentUserId } from "@/lib/auth/current-user";
-import { getUsageSummary, listUsagePeriods } from "@/lib/ai/usage-service";
+import { getUsageBreakdown, getUsageSummary, listUsagePeriods } from "@/lib/ai/usage-service";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -34,10 +34,19 @@ export default async function UsagePage() {
   const userId = await getCurrentUserId();
   if (!userId) notFound();
 
-  const [usage, history] = await Promise.all([
+  const [usage, history, breakdown] = await Promise.all([
     getUsageSummary(userId),
     listUsagePeriods(userId),
+    getUsageBreakdown(userId),
   ]);
+
+  // Where the allowance went this month, from stored audit rows.
+  const breakdownRows = [
+    { label: "Full chapters", count: breakdown.chapter },
+    { label: "Sections and chapter parts", count: breakdown.section },
+    { label: "Small edits", count: breakdown["small-edit"] },
+    { label: "Planning tools", count: breakdown.planning },
+  ].filter((row) => row.count > 0);
 
   const percentUsed =
     usage.limit > 0 ? Math.min(Math.round((usage.used / usage.limit) * 100), 100) : 100;
@@ -55,9 +64,9 @@ export default async function UsagePage() {
         </div>
         <h1 className="text-2xl font-bold tracking-tight">AI usage</h1>
         <p className="text-muted-foreground max-w-prose">
-          Your Founder access includes {usage.limit} AI generations each month — positioning,
-          titles, outlines, and chapter regenerations all count as one each. The allowance
-          resets on the first of the month.
+          Your Founder access includes {usage.limit} AI generations each month. Everything
+          counts as one: a full chapter draft, a single section, and a one-sentence tweak are
+          each a single request. The allowance resets on the first of the month.
         </p>
       </div>
 
@@ -77,6 +86,35 @@ export default async function UsagePage() {
           />
         </CardContent>
       </Card>
+
+      {breakdownRows.length > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle asChild>
+              <h2 className="text-lg">Where it went this month</h2>
+            </CardTitle>
+            <CardDescription>
+              Counted from what actually ran. Failed requests aren&apos;t here — those are
+              refunded rather than charged.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <ul className="flex flex-col gap-2">
+              {breakdownRows.map((row) => (
+                <li
+                  key={row.label}
+                  className="flex items-center justify-between rounded-md border px-3 py-2 text-sm"
+                >
+                  <span className="font-medium">{row.label}</span>
+                  <span className="text-muted-foreground">
+                    {row.count} request{row.count === 1 ? "" : "s"}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </CardContent>
+        </Card>
+      )}
 
       {history.length > 0 && (
         <Card>

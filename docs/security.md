@@ -133,6 +133,47 @@ The AI layer follows the same principles, plus a few of its own:
   metadata-only; generation logging records error names/codes; prompts and
   outputs are never logged.
 
+## Phase 4: manuscript content
+
+- **Chapter prose is sanitized on every write path.** An allow-list of
+  seven block tags and three inline tags, with no attributes at all;
+  everything else is discarded by default. `script`, `style`, `iframe`,
+  `object`, `embed`, and `template` lose their contents too. This runs on
+  AI output as well as browser input — a model is not a trusted source.
+- **Word counts are never accepted from a client.** No schema in the
+  phase declares one, and every write recomputes from the stored body.
+  The dashboard, progress bar, and manuscript status are all derived from
+  these numbers.
+- **No payload can assert identity, ownership, or approval.** A
+  `userId`, `wordCount`, `status`, or `approvedAt` in a request body is
+  stripped by the schema rather than honoured. Unit tests assert this
+  directly.
+- **Chapters are addressed by id, scoped to the owner.** A caller naming
+  someone else's chapter and one naming a chapter that never existed get
+  byte-identical 404s. Chapter pages also check the URL's project id
+  against the chapter's real project, so pairing your own project id with
+  someone else's chapter id is still a 404.
+- **Sources never cross a project boundary.** `project_sources` holds the
+  author's unpublished material. Reads are scoped by project _and_ user,
+  the chapter-source join demands the source share the chapter's project,
+  and only sources attached to a chapter reach its prompt. Content is
+  never written to logs or the activity feed — only titles are.
+- **Generation endpoints are named explicitly in middleware.** They are
+  addressed by chapter and section id rather than nested under a project,
+  so `/dashboard(.*)` and `/api/projects(.*)` would not have covered
+  them. An endpoint that spends an author's AI allowance must not be
+  reachable without a session. Handlers re-derive the user and re-check
+  ownership regardless; fourteen end-to-end tests hold the boundary.
+- **AI output never reaches the database unseen.** Selection edits and
+  chapter parts return proposals; only an explicit acceptance writes,
+  through the ordinary save with its version check.
+- **Approved chapters reject writes** until explicitly reopened, so
+  finished work cannot be overwritten by a stray generation or a stale tab.
+- **Errors stay opaque.** Chapter and section endpoints log only an error
+  code or name — never a message, which could carry manuscript text, a
+  prompt, or a connection string — and return one of a fixed set of safe
+  user-facing strings.
+
 ## Transport and headers
 
 `next.config.ts` sets `X-Content-Type-Options`, `X-Frame-Options`,

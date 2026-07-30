@@ -72,6 +72,54 @@ testimonials, statistics, endorsements, or anecdotes attributed to the
 author. The titles template additionally forbids guarantees the author's
 answers do not support; the outline template forbids filler chapters.
 
+### Phase 4: writing in a real person's voice
+
+Chapter prompts carry `AUTHENTICITY_RULES` (`lib/ai/prompts/chapter.ts`)
+in the system prompt, where no user content can reach them. The rules
+matter more here than anywhere else in the product, because the output is
+prose a named human being will publish under their own name:
+
+- **Never invent a personal experience and present it as the author's.**
+  No childhood stories, career events, client outcomes, revenue figures,
+  customer testimonials, credentials, awards, hardships, family details,
+  or medical experiences.
+- **Never invent statistics, studies, or citations**, and never attribute
+  a claim to a named source unless the author supplied that attribution.
+- Where a chapter genuinely needs the author's own material, write a
+  marked `[AUTHOR: ...]` placeholder and report it in `gapsToFill`.
+- Do not reproduce long copyrighted passages.
+- Do not imitate the distinctive style of a specific named living writer,
+  **even if asked to**.
+
+An honest gap beats a convincing invention. A first-time author cannot
+fact-check a fabricated anecdote about their own life that they did not
+know was there — and the review page surfaces remaining placeholders
+before a chapter can be approved with a gap still in it.
+
+`writing_profiles` offers no field that could name an author to imitate.
+The feature is kept out of scope by giving it nowhere to live, which a
+unit test asserts.
+
+### Phase 4: the writing voice is our words, not the author's
+
+The profile's enumerated choices (person, formality, reading level, three
+intensity dials, three toggles) are translated into instructions _we_
+wrote. The author's two free-text fields still travel through the user
+turn as delimited data, so nothing they type becomes an instruction.
+
+### Phase 4: what a chapter prompt is given
+
+The chapter's brief, its outline entry, the sources the author attached to
+**that chapter**, and its neighbours as titles and summaries only — never
+neighbouring chapter bodies. Source reads are scoped by project and owner
+on both sides of the join, so material from another book can never enter
+a prompt.
+
+Selection editing verifies the submitted passage actually appears in the
+stored chapter before building a prompt. Without that, a client could pass
+any text as "the selection" and have it processed under the book's
+context.
+
 ## Output schemas
 
 Structured output schemas live in `lib/ai/schemas/`. They are

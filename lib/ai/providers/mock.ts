@@ -83,11 +83,68 @@ const MOCK_OUTLINE = {
   },
 };
 
+/**
+ * A chapter body long enough to be worth counting words in, and shaped
+ * like what the real provider is asked for: plain prose with blank-line
+ * paragraph breaks and no markup at all. If this ever contains a tag, the
+ * conversion path is wrong.
+ */
+const MOCK_CHAPTER_BODY = [
+  "[Mock] The opening paragraph earns the reader's attention by naming the problem they actually have.",
+  "[Mock] The first key point is developed here with a concrete worked example the reader can follow step by step.",
+  "[Mock] The second key point builds on the first, and the reader is shown exactly what to do differently tomorrow.",
+  "[Mock] The closing paragraph consolidates what changed and points at what the next chapter takes up.",
+].join("\n\n");
+
+const MOCK_CHAPTER_DRAFT = {
+  title: "[Mock] A Refined Chapter Title",
+  body: MOCK_CHAPTER_BODY,
+  summary: "[Mock] This chapter delivers the reader's first concrete win.",
+  // The mock always reports a gap, so every test exercises the path where
+  // the model declines to invent the author's material.
+  gapsToFill: ["[Mock] The author's own client story belongs in the second section."],
+};
+
+const MOCK_SECTION = {
+  title: "[Mock] A Refined Section Title",
+  body: "[Mock] The section covers its own ground and stops before the next section's.\n\n[Mock] A second paragraph develops the point.",
+};
+
+const MOCK_PART = {
+  body: "[Mock] A short passage written for exactly the requested part of the chapter.",
+};
+
+const MOCK_EDIT = {
+  revised: "[Mock] The revised passage, returned on its own with nothing appended.",
+  explanation: "[Mock] Tightened the phrasing and removed a hedge.",
+};
+
+const MOCK_CHAPTER_SUMMARY = {
+  summary:
+    "[Mock] The chapter establishes the problem, works through two key points, and closes on a concrete next step.",
+  keyTakeaways: ["[Mock] The first takeaway.", "[Mock] The second takeaway."],
+};
+
 const MOCK_OUTPUTS: Record<GenerationKind, unknown> = {
   positioning: MOCK_POSITIONING,
   titles: MOCK_TITLES,
   outline: MOCK_OUTLINE,
   "outline-chapter": { chapter: mockChapter(1) },
+  // Phase 4: chapter writing.
+  "chapter-draft-generation": MOCK_CHAPTER_DRAFT,
+  "chapter-section-generation": MOCK_SECTION,
+  "chapter-introduction-generation": MOCK_PART,
+  "chapter-conclusion-generation": MOCK_PART,
+  "chapter-transition-generation": MOCK_PART,
+  "chapter-summary-generation": MOCK_CHAPTER_SUMMARY,
+  "rewrite-selection": MOCK_EDIT,
+  "expand-selection": MOCK_EDIT,
+  "shorten-selection": MOCK_EDIT,
+  "simplify-selection": MOCK_EDIT,
+  "strengthen-selection": MOCK_EDIT,
+  "tone-adjustment": MOCK_EDIT,
+  "clarity-improvement": MOCK_EDIT,
+  "grammar-improvement": MOCK_EDIT,
 };
 
 export function createMockProvider(): AiProvider {

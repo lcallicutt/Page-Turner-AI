@@ -1,7 +1,22 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { clerkMiddleware, createRouteMatcher } from "@clerk/nextjs/server";
 
-const isProtectedRoute = createRouteMatcher(["/dashboard(.*)", "/api/projects(.*)"]);
+/**
+ * Everything a signed-in author can reach. Manuscript routes live under
+ * /dashboard, but the Phase 4 generation endpoints are addressed by
+ * chapter and section id rather than nested under a project, so they need
+ * naming here explicitly — an endpoint that spends an author's AI
+ * allowance must never be reachable without a session.
+ *
+ * The handlers re-derive the user from the session and re-check ownership
+ * regardless; this matcher is the outer gate, not the only one.
+ */
+const isProtectedRoute = createRouteMatcher([
+  "/dashboard(.*)",
+  "/api/projects(.*)",
+  "/api/chapters(.*)",
+  "/api/sections(.*)",
+]);
 
 /**
  * Hermetic end-to-end tests run without real Clerk credentials, so Clerk's

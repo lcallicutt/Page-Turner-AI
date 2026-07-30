@@ -1,5 +1,5 @@
 import "server-only";
-import { and, eq, lt } from "drizzle-orm";
+import { and, eq, isNull, lt } from "drizzle-orm";
 import type { z } from "zod";
 import { getDb } from "@/lib/db";
 import { aiGenerations } from "@/db/schema";
@@ -35,6 +35,13 @@ export interface RunGenerationParams<Schema extends z.ZodType, Persisted> {
   userId: string;
   projectId: string;
   kind: GenerationKind;
+  /**
+   * What within the project this generation targets — a chapter id, a
+   * section id. Omitted for project-wide kinds. The duplicate-request lock
+   * is keyed on it, so two different chapters can draft at once while the
+   * same chapter twice cannot.
+   */
+  targetId?: string | null;
   promptVersion: string;
   system: string;
   user: string;
@@ -92,6 +99,7 @@ async function reapAbandonedGenerations(
   userId: string,
   projectId: string,
   kind: GenerationKind,
+  targetId: string | null,
 ): Promise<void> {
   const staleAfterMs = getAiEnv().AI_REQUEST_TIMEOUT_MS + 60_000;
   const cutoff = new Date(Date.now() - staleAfterMs);
@@ -106,6 +114,12 @@ async function reapAbandonedGenerations(
           eq(aiGenerations.userId, userId),
           eq(aiGenerations.projectId, projectId),
           eq(aiGenerations.kind, kind),
+          // Scoped to the same target the insert below will use. Reaping
+          // by (project, kind) alone would let a request for one chapter
+          // clear a genuinely in-flight generation for another.
+          targetId === null
+            ? isNull(aiGenerations.targetId)
+            : eq(aiGenerations.targetId, targetId),
           eq(aiGenerations.status, "pending"),
           lt(aiGenerations.createdAt, cutoff),
         ),
@@ -133,7 +147,8 @@ export async function runStructuredGeneration<Schema extends z.ZodType, Persiste
 
   // 0. Clear any generation abandoned by a crashed process, so a stuck
   //    lock cannot 409 this project forever.
-  await reapAbandonedGenerations(params.userId, params.projectId, params.kind);
+  const targetId = params.targetId ?? null;
+  await reapAbandonedGenerations(params.userId, params.projectId, params.kind, targetId);
 
   // 1. Audit row first: doubles as the duplicate-submission lock.
   let generationId: string;
@@ -144,6 +159,7 @@ export async function runStructuredGeneration<Schema extends z.ZodType, Persiste
         userId: params.userId,
         projectId: params.projectId,
         kind: params.kind,
+        targetId,
         promptVersion: params.promptVersion,
         provider: provider.name,
         status: "pending",

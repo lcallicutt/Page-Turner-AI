@@ -98,11 +98,52 @@ codebase is built on (see `docs/architecture.md`).
   `AI_USER_MESSAGES` strings.
 - **Prompt template changes need a version bump** (`*_PROMPT_VERSION`).
 
+## Manuscript rules (Phase 4)
+
+- **Chapter content is sanitized server-side on every write path,
+  including AI output.** `sanitizeRichText` is an allow-list of seven
+  block tags and three inline tags with no attributes. Flag any path that
+  stores `content` without it, any widening of the tag or attribute set,
+  and any use of `dangerouslySetInnerHTML` on text that did not come from
+  the sanitizer.
+- **Word counts are computed, never accepted.** Flag any schema that
+  declares a `wordCount`, any write that stores a count from a request
+  body, and any UI figure derived from a browser-side count.
+- **Chapter writes carry an `expectedVersion`.** Flag a write path that
+  skips the version check, or one that reports a refused (`stale`) write
+  as success — the latter shows a "Saved" badge over text that was
+  dropped.
+- **Chapter versions are append-only.** Flag any UPDATE or DELETE against
+  `chapter_versions`, and any change that makes version N hold the text it
+  replaced rather than the text it became.
+- **AI output is a proposal.** Selection edits and chapter parts must not
+  write to the manuscript; acceptance goes through the normal save. Flag
+  any endpoint that applies an AI edit directly.
+- **Sources never cross a project.** Every read must be scoped by project
+  _and_ user, and only sources linked to a chapter may enter its prompt.
+  Flag a prompt built from an unscoped source query, and any logging of
+  `project_sources.content`.
+- **Chapter prompts carry `AUTHENTICITY_RULES`.** Flag a new chapter or
+  editing prompt that omits them or `INJECTION_GUARDRAIL`, any prompt that
+  invites inventing the author's experience or statistics, and any field
+  or instruction that would imitate a named living writer.
+- **Selection editing verifies the selection is in the chapter** before
+  building a prompt. Flag its removal — without it a client can launder
+  arbitrary text through a book's context.
+- **New generation endpoints must be added to the middleware matcher.**
+  They are addressed by chapter/section id, so `/dashboard(.*)` and
+  `/api/projects(.*)` do not cover them.
+- **Approved chapters reject writes** until explicitly reopened.
+- **Every generation kind needs a `GENERATION_WEIGHTS` entry**, or it
+  disappears from the usage breakdown.
+
 ## Scope discipline
 
 - Stripe/payment code is intentionally absent until the payments phase —
   flag additions of billing logic. AI-generation logic is in scope as of
   Phase 3, but only within the `lib/ai/*` architecture above.
+- Export (DOCX/PDF/KDP), copyediting, plagiarism detection, and citation
+  verification are intentionally absent until later phases.
 
 ## Style
 

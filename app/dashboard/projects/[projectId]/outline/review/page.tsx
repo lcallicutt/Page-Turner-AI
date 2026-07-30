@@ -193,6 +193,27 @@ export default async function OutlineReviewPage({
             alreadyApproved={project.outlineStatus === "approved"}
           />
 
+          {project.outlineStatus === "approved" ? (
+            <Card>
+              <CardHeader>
+                <CardTitle asChild>
+                  <h2 className="text-lg">Next: write the chapters</h2>
+                </CardTitle>
+                <CardDescription>
+                  Your outline is approved, so the writing studio can set up a chapter for each
+                  one. Nothing here changes — the outline stays exactly as you left it.
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <Button asChild>
+                  <Link href={`/dashboard/projects/${projectId}/manuscript`}>
+                    Open the Chapter Writing Studio
+                  </Link>
+                </Button>
+              </CardContent>
+            </Card>
+          ) : null}
+
           <Card>
             <CardHeader>
               <CardTitle asChild>

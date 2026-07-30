@@ -7,6 +7,8 @@ import { requireAuth } from "@/lib/auth/require-user";
 import { getCurrentUserId } from "@/lib/auth/current-user";
 import { findOwnedProjectWithPlan, touchProjectOpened } from "@/lib/db/projects";
 import { findAcceptedPositioning } from "@/lib/db/ai";
+import { findManuscript, listChapterSummaries } from "@/lib/db/manuscript";
+import { calculateManuscriptStats, formatWordCount } from "@/lib/manuscript/stats";
 import { calculatePlanningProgress, getStepRequirements } from "@/lib/planning/progress";
 import { PLANNING_STEPS } from "@/lib/planning/steps";
 import { BOOK_TYPES, PROJECT_STATUSES } from "@/lib/validations/project";
@@ -51,6 +53,15 @@ export default async function ProjectOverviewPage({
   const nextStep = PLANNING_STEPS.find((step) => !requirements[step.key]) ?? PLANNING_STEPS[0];
 
   const acceptedPositioning = await findAcceptedPositioning(projectId, userId);
+
+  // Manuscript figures come from stored, server-computed word counts.
+  const manuscript = await findManuscript(projectId, userId);
+  const manuscriptStats = manuscript
+    ? calculateManuscriptStats(
+        await listChapterSummaries(projectId, userId),
+        manuscript.targetWordCount,
+      )
+    : null;
   const aiSteps = [
     {
       href: `/dashboard/projects/${projectId}/ai-positioning`,
@@ -70,6 +81,18 @@ export default async function ProjectOverviewPage({
       done: project.outlineStatus === "approved",
       doneLabel: "Approved",
       inProgress: project.outlineStatus === "draft",
+    },
+    {
+      href: `/dashboard/projects/${projectId}/manuscript`,
+      title: "Chapter Writing Studio",
+      // "Done" means every chapter approved, not merely drafted — the
+      // same bar the manuscript status uses.
+      done:
+        manuscriptStats !== null &&
+        manuscriptStats.approvedCount === manuscriptStats.chapterCount &&
+        manuscriptStats.chapterCount > 0,
+      doneLabel: "Complete",
+      inProgress: manuscriptStats !== null && manuscriptStats.startedCount > 0,
     },
   ];
 
@@ -164,6 +187,29 @@ export default async function ProjectOverviewPage({
         </CardContent>
       </Card>
 
+      {manuscriptStats !== null && manuscriptStats.chapterCount > 0 ? (
+        <Card>
+          <CardHeader>
+            <CardTitle asChild>
+              <h2 className="text-lg">Manuscript</h2>
+            </CardTitle>
+            <CardDescription>
+              {formatWordCount(manuscriptStats.totalWords)} words written across{" "}
+              {manuscriptStats.chapterCount} chapters · {manuscriptStats.draftedCount} drafted ·{" "}
+              {manuscriptStats.approvedCount} approved
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Button asChild>
+              <Link href={`/dashboard/projects/${projectId}/manuscript`}>
+                Open the writing studio
+                <ArrowRight className="size-4" aria-hidden="true" />
+              </Link>
+            </Button>
+          </CardContent>
+        </Card>
+      ) : null}
+
       <Card>
         <CardHeader>
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -178,8 +224,8 @@ export default async function ProjectOverviewPage({
             </Button>
           </div>
           <CardDescription>
-            Sharpen your positioning, choose a title, and build your outline — each tool works
-            from the plan you&apos;ve already written.
+            Sharpen your positioning, choose a title, build your outline, then write the
+            chapters — each tool works from what you&apos;ve already written.
           </CardDescription>
         </CardHeader>
         <CardContent>

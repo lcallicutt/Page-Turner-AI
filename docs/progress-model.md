@@ -86,4 +86,36 @@ every autosave, chapter save, completion, and AI milestone — the request
 body is never trusted, so a client cannot inflate its own progress. The AI
 state that feeds it (`AiProgressState`) is likewise derived from saved rows:
 an accepted `positioning_recommendations` row, `projects.selected_title`,
-and `projects.outline_status`.
+`projects.outline_status`, and — from Phase 4 — the manuscript's own
+chapter rows.
+
+## The journey's weights
+
+| Stage                  | Points | Built   |
+| ---------------------- | ------ | ------- |
+| Guided planning        | 20     | Phase 2 |
+| Positioning + title    | 10     | Phase 3 |
+| Outline                | 15     | Phase 3 |
+| Chapter writing        | 30     | Phase 4 |
+| Editing and formatting | 10     | later   |
+| Publishing preparation | 5      | later   |
+| Launch preparation     | 10     | later   |
+
+The three unbuilt stages are declared as constants in
+`lib/planning/progress.ts` rather than left implicit. That is what keeps
+the bar honest: a project with a fully drafted and approved manuscript
+reads **75**, not 100, because an unedited and unpublished book is not a
+finished one.
+
+## Chapter writing progress
+
+Within its 30 points, drafting a chapter earns 70% of that chapter's
+share and approving it the remaining 30%. Without the split, an author
+who had drafted their entire book would watch the bar sit at zero until
+they started approving — which misreports real progress badly enough to
+be discouraging.
+
+`calculateWritingCompletion` in `lib/manuscript/stats.ts` owns the
+arithmetic, and its input is the stored word counts and chapter statuses.
+The figure is clamped to 0-1 before it is scored, so a caller passing
+something outside that range cannot inflate the whole project.

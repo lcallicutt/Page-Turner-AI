@@ -147,6 +147,15 @@ client cannot report its own progress. See `docs/progress-model.md`.
   `docs/usage-limits.md`.
 - **Book workflow:** Phase 2 delivered the planning pipeline
   (`book-vision` → `reader-avatar` → `positioning` → `writing-plan` →
-  `chapter-plan` → `plan-summary`). Outline generation, chapter drafts, and
-  version history arrive in Phase 3+; `projects.current_stage` and
-  `PLANNING_SHARE_OF_PROJECT` are the two places to extend.
+  `chapter-plan` → `plan-summary`); Phase 3 added positioning, titles, and
+  outline versioning; Phase 4 added the chapter writing studio. The
+  journey's remaining stages — editing, publishing preparation, launch —
+  are already weighted in `lib/planning/progress.ts`, so adding one means
+  computing its completion rather than renegotiating the whole scale.
+- **Export (DOCX, PDF, KDP):** not built. Chapter content is stored as a
+  small, strictly-validated HTML subset (`lib/manuscript/rich-text.ts`)
+  precisely so an exporter can walk it without parsing arbitrary markup.
+- **Manuscript:** Phase 4 delivered chapter writing — the workspace,
+  rich-text editing with autosave, full-chapter and section generation,
+  AI editing on a selection, append-only chapter versions, and chapter
+  approval. See `docs/phase-4-chapter-studio.md`.

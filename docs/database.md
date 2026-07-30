@@ -260,7 +260,48 @@ holding those rows — so the backfill is its own migration. Verified both
 ways: on a fresh chain, and on a database seeded with a legacy archived row
 that had already applied the original `0001`.
 
+Phase 4's migration (`0005`) adds the eight manuscript tables, extends
+three enums, and replaces the duplicate-pending unique index with a
+target-aware one. It was verified against a real PostgreSQL 16 database
+twice: on a fresh chain, and on a database already carrying Phase 1-3
+data plus an in-flight generation.
+
+The index swap deserves care. It became
+`(project_id, kind, coalesce(target_id, project_id)) WHERE status = 'pending'`.
+A plain three-column index would have silently stopped guarding the
+Phase 3 kinds, because NULL never conflicts with NULL in a unique index;
+folding a null target down to the project id preserves those exactly
+while letting two different chapters draft concurrently. Six cases were
+checked directly against the database: a second pending outline rejected,
+a different project-wide kind allowed, two chapters allowed concurrently,
+the same chapter twice rejected, and the same chapter allowed again once
+the first finished.
+
+Generating `0005` also required repairing `0004`'s snapshot. It had been
+hand-written by copying `0003`'s snapshot verbatim, which left two files
+claiming the same id and made drizzle-kit refuse to generate anything
+further. Its `prevId` now points at `0003` and it carries an id of its own.
+
+## Phase 4 manuscript tables
+
+| Table                  | Holds                                                                              |
+| ---------------------- | ---------------------------------------------------------------------------------- |
+| `manuscripts`          | One writing workspace per project, stamped with the outline version that seeded it |
+| `manuscript_chapters`  | The book text, its server-computed word count, and its concurrency token           |
+| `chapter_briefs`       | What the author asked for — kept separate so it survives redrafting                |
+| `chapter_sections`     | Normalized, because each is generated and counted on its own                       |
+| `chapter_versions`     | Append-only snapshots; nothing updates or deletes a row                            |
+| `writing_profiles`     | The voice every generation writes in                                               |
+| `project_sources`      | The author's private research material                                             |
+| `chapter_source_links` | Which sources a chapter is written from                                            |
+
+Two conventions carry through all of them. Every table denormalizes
+`project_id` and `user_id` so an ownership check is one WHERE predicate,
+and every `word_count` column is written only by server code that
+recomputed it from the stored content — a count sent by a browser is
+never stored.
+
 ## Deliberately deferred
 
-Full chapter drafts, manuscript versions, exports, and payment tables
-arrive in later phases alongside the features that use them.
+Export artefacts, publishing metadata, and payment tables arrive in later
+phases alongside the features that use them.

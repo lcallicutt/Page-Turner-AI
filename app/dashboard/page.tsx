@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { currentUser } from "@clerk/nextjs/server";
-import { ArrowRight, BookOpen, Crown, Library, Plus } from "lucide-react";
+import { ArrowRight, BookOpen, Crown, Library, PenLine, Plus } from "lucide-react";
 
 import { requireAuth } from "@/lib/auth/require-user";
 import { getCurrentUserId } from "@/lib/auth/current-user";
@@ -19,6 +19,8 @@ import {
 } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { GettingStartedChecklist } from "@/components/dashboard/getting-started-checklist";
+import { getWritingTotals } from "@/lib/db/manuscript";
+import { formatWordCount } from "@/lib/manuscript/stats";
 
 type Activity = Awaited<ReturnType<typeof listRecentActivity>>[number];
 
@@ -33,11 +35,19 @@ export default async function DashboardOverviewPage() {
   const userId = await getCurrentUserId();
 
   let activity: Activity[] = [];
+  let writingTotals = { words: 0, chapters: 0, approved: 0 };
   if (userId) {
     try {
       activity = await listRecentActivity(userId);
     } catch (error) {
       logSafely("dashboard-activity", error);
+    }
+    try {
+      // Totals across every book, from stored word counts the server
+      // computed — never a figure a browser reported.
+      writingTotals = await getWritingTotals(userId);
+    } catch (error) {
+      logSafely("dashboard-writing-totals", error);
     }
   }
 
@@ -96,6 +106,32 @@ export default async function DashboardOverviewPage() {
             </Button>
           </CardContent>
         </Card>
+
+        {writingTotals.chapters > 0 ? (
+          <Card>
+            <CardHeader>
+              <PenLine className="text-primary size-5" aria-hidden="true" />
+              <CardTitle className="mt-2">Words written</CardTitle>
+              <CardDescription>
+                {formatWordCount(writingTotals.words)} words across {writingTotals.chapters}{" "}
+                chapter{writingTotals.chapters === 1 ? "" : "s"}
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="flex flex-col gap-3">
+              <Progress
+                value={
+                  writingTotals.chapters > 0
+                    ? (writingTotals.approved / writingTotals.chapters) * 100
+                    : 0
+                }
+                aria-label="Chapters approved"
+              />
+              <p className="text-muted-foreground text-sm">
+                {writingTotals.approved} of {writingTotals.chapters} chapters approved
+              </p>
+            </CardContent>
+          </Card>
+        ) : null}
 
         <Card>
           <CardHeader>

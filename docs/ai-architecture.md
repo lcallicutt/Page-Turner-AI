@@ -146,13 +146,52 @@ version that history points at can never be mutated.
 
 ## What is stored where
 
-| Data                                                                | Table                          | Notes                                                                 |
-| ------------------------------------------------------------------- | ------------------------------ | --------------------------------------------------------------------- |
-| Request metadata (kind, status, prompt version, tokens, error code) | `ai_generations`               | Never stores prompts or outputs                                       |
-| Positioning results                                                 | `positioning_recommendations`  | Full structured output as jsonb; `accepted_at` marks the accepted one |
-| Title options                                                       | `title_options`                | One row per option; `selected_at` marks the choice                    |
-| Outline versions                                                    | `outlines`, `outline_chapters` | Append-only versioning                                                |
-| Monthly usage                                                       | `ai_usage_periods`             | See docs/usage-limits.md                                              |
+| Data                                                                | Table                                     | Notes                                                                 |
+| ------------------------------------------------------------------- | ----------------------------------------- | --------------------------------------------------------------------- |
+| Request metadata (kind, status, prompt version, tokens, error code) | `ai_generations`                          | Never stores prompts or outputs                                       |
+| Positioning results                                                 | `positioning_recommendations`             | Full structured output as jsonb; `accepted_at` marks the accepted one |
+| Title options                                                       | `title_options`                           | One row per option; `selected_at` marks the choice                    |
+| Outline versions                                                    | `outlines`, `outline_chapters`            | Append-only versioning                                                |
+| Monthly usage                                                       | `ai_usage_periods`                        | See docs/usage-limits.md                                              |
+| Chapter prose                                                       | `manuscript_chapters`, `chapter_sections` | Sanitized rich text; word counts recomputed server-side               |
+| Chapter snapshots                                                   | `chapter_versions`                        | Append-only; version N is the text _at_ version N                     |
+| The author's research                                               | `project_sources`                         | Private; never logged, never crosses a project                        |
+
+## Phase 4: the target-keyed duplicate lock
+
+`ai_generations` carries a nullable `target_id` — a chapter or section id
+for chapter-writing kinds, null for project-wide ones. The partial unique
+index is `(project_id, kind, coalesce(target_id, project_id))`.
+
+The `coalesce` is not cosmetic. A plain three-column index would not
+constrain project-wide kinds at all, because NULL never conflicts with
+NULL in a unique index, so Phase 3's duplicate guard would have silently
+stopped working. Folding a null target down to the project id keeps those
+kinds locked exactly as before while letting two different chapters draft
+at once instead of queueing a whole book behind one request. The
+stale-generation reaper is scoped to the same target, or a request for
+one chapter would clear a genuinely in-flight generation for another.
+
+`target_id` is deliberately not a foreign key: generations outlive the
+rows they produced, and an audit trail that vanishes when a chapter is
+deleted is not an audit trail.
+
+## Phase 4: what a generation may write
+
+Only a chapter _draft_ replaces content. It threads the editor's
+`expectedVersion` through the model call and re-checks it inside the
+write, so a draft finishing after the author edited is discarded — and
+because the persist step throws, the gateway refunds the usage slot. The
+author kept nothing, so they are charged nothing.
+
+Everything else — chapter parts, selection edits — returns a proposal and
+writes nothing. Acceptance is an ordinary chapter save with the usual
+version check. There is no path by which AI output reaches the database
+without the author having seen it.
+
+Model output is prose, never markup. It is converted to the stored subset
+and sanitized on the way in, exactly like text typed into a browser: **a
+model is not a trusted source.**
 
 Prompt-injection defences are documented in docs/ai-prompts.md; security
 properties in docs/security.md.

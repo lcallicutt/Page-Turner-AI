@@ -26,8 +26,9 @@ export const projectStageEnum = pgEnum("project_stage", [
 ]);
 
 /**
- * Where the project stands in the Phase 3 AI workflow. Advances
- * monotonically: positioning → titles → outline → outline approval.
+ * Where the project stands in the AI workflow. Advances monotonically:
+ * positioning → titles → outline → outline approval → chapter writing →
+ * a fully drafted manuscript.
  */
 export const aiStageEnum = pgEnum("ai_stage", [
   "not-started",
@@ -35,6 +36,9 @@ export const aiStageEnum = pgEnum("ai_stage", [
   "titles",
   "outline",
   "outline-approved",
+  // Phase 4: the chapter writing studio.
+  "chapter-writing",
+  "manuscript-complete",
 ]);
 
 /** Lifecycle of the project's outline. */
