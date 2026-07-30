@@ -27,6 +27,11 @@ export const GENERATION_KINDS = [
   "tone-adjustment",
   "clarity-improvement",
   "grammar-improvement",
+  // Phase 5: manuscript review. One kind for every review lens, because
+  // the duplicate-request lock is keyed on (project, kind, target) — a
+  // per-lens kind would let ten concurrent reviews of the same book run.
+  "manuscript-review",
+  "chapter-digest",
 ] as const;
 
 export type GenerationKind = (typeof GENERATION_KINDS)[number];
@@ -55,6 +60,8 @@ export const GENERATION_WEIGHTS = {
   "tone-adjustment": "small-edit",
   "clarity-improvement": "small-edit",
   "grammar-improvement": "small-edit",
+  "manuscript-review": "chapter",
+  "chapter-digest": "small-edit",
   positioning: "planning",
   titles: "planning",
   outline: "planning",

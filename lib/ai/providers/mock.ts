@@ -125,6 +125,61 @@ const MOCK_CHAPTER_SUMMARY = {
   keyTakeaways: ["[Mock] The first takeaway.", "[Mock] The second takeaway."],
 };
 
+/**
+ * A mock review.
+ *
+ * Every finding quotes nothing (`original_text: null`) on purpose. Real
+ * findings are dropped unless their quotation is actually in the
+ * manuscript, and a mock that invented a quotation would either be
+ * filtered out — making the mock useless — or tempt someone to weaken the
+ * filter. Structural findings quote nothing and are perfectly legitimate.
+ *
+ * It also always sets `requires_author_judgment` on the claim finding, so
+ * every test exercises the path where the tool defers to the author
+ * rather than adjudicating a fact.
+ */
+const MOCK_REVIEW = {
+  review_summary:
+    "[Mock] The chapters read consistently and deliver what the introduction promises.",
+  strengths: ["[Mock] The opening states the reader's problem plainly."],
+  risks: ["[Mock] Two chapters cover overlapping ground."],
+  findings: [
+    {
+      finding_type: "possible-flow-issue",
+      severity: "medium",
+      chapter_reference: 1,
+      section_reference: null,
+      original_text: null,
+      suggested_text: null,
+      explanation: "[Mock] The chapter ends without setting up what follows.",
+      confidence: 70,
+      requires_author_judgment: false,
+    },
+    {
+      finding_type: "unsupported-claim",
+      severity: "low",
+      chapter_reference: 2,
+      section_reference: null,
+      original_text: null,
+      suggested_text: null,
+      explanation:
+        "[Mock] A statistic appears without a source. Only you can say where it came from.",
+      confidence: 55,
+      requires_author_judgment: true,
+    },
+  ],
+  assumptions: ["[Mock] Chapters not shown in full were read only in summary."],
+  chapters_reviewed: [1, 2],
+};
+
+const MOCK_DIGEST = {
+  chapter_reference: 1,
+  summary: "[Mock] What this chapter covers and delivers.",
+  key_claims: ["[Mock] The first assertion.", "[Mock] The second assertion."],
+  terminology: ["[Mock] A coined term"],
+  tone_notes: "[Mock] Second person, direct, practical.",
+};
+
 const MOCK_OUTPUTS: Record<GenerationKind, unknown> = {
   positioning: MOCK_POSITIONING,
   titles: MOCK_TITLES,
@@ -145,6 +200,8 @@ const MOCK_OUTPUTS: Record<GenerationKind, unknown> = {
   "tone-adjustment": MOCK_EDIT,
   "clarity-improvement": MOCK_EDIT,
   "grammar-improvement": MOCK_EDIT,
+  "manuscript-review": MOCK_REVIEW,
+  "chapter-digest": MOCK_DIGEST,
 };
 
 export function createMockProvider(): AiProvider {

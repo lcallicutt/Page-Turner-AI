@@ -35,6 +35,10 @@ export const generationKindEnum = pgEnum("generation_kind", [
   "tone-adjustment",
   "clarity-improvement",
   "grammar-improvement",
+  // Phase 5: manuscript review and the chapter digests a cross-chapter
+  // pass reads instead of the whole book.
+  "manuscript-review",
+  "chapter-digest",
 ]);
 
 export const generationStatusEnum = pgEnum("generation_status", [

@@ -21,6 +21,7 @@ import { calculateEditingState } from "@/lib/manuscript/editing-progress";
 import { calculateEditingCompletion } from "@/lib/planning/progress";
 import { calculateManuscriptStats, formatWordCount } from "@/lib/manuscript/stats";
 import { listExports } from "@/lib/exports/export-service";
+import { AiReviewPanel } from "@/components/review/ai-review-panel";
 import { RunChecksButton } from "@/components/review/run-checks-button";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -209,6 +210,8 @@ export default async function ManuscriptReviewPage({
           </ul>
         </CardContent>
       </Card>
+
+      <AiReviewPanel projectId={projectId} />
 
       <Card>
         <CardHeader>
