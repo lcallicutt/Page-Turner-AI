@@ -5,8 +5,10 @@ import { projects } from "@/db/schema";
 import { findOwnedProjectWithPlan } from "@/lib/db/projects";
 import { findAcceptedPositioning } from "@/lib/db/ai";
 import { findManuscript, listChapterSummaries } from "@/lib/db/manuscript";
+import { calculateEditingState } from "@/lib/manuscript/editing-progress";
 import { calculateManuscriptStats, calculateWritingCompletion } from "@/lib/manuscript/stats";
 import {
+  calculateEditingCompletion,
   calculatePlanningProgress,
   calculateProjectProgress,
   type AiProgressState,
@@ -38,10 +40,16 @@ export async function syncProjectProgress(
   // client last claimed. Projects without a manuscript simply score zero.
   const manuscript = await findManuscript(projectId, userId);
   let writingCompletion = 0;
+  let editingCompletion = 0;
   if (manuscript) {
     const chapters = await listChapterSummaries(projectId, userId);
     writingCompletion = calculateWritingCompletion(
       calculateManuscriptStats(chapters, manuscript.targetWordCount),
+    );
+    // Editing progress is likewise derived from stored rows — findings,
+    // matter, formatting, and export history — never from a client.
+    editingCompletion = calculateEditingCompletion(
+      await calculateEditingState(manuscript.id, projectId, userId),
     );
   }
 
@@ -50,6 +58,7 @@ export async function syncProjectProgress(
     titleSelected: Boolean(loaded.project.selectedTitle),
     outlineStatus: loaded.project.outlineStatus,
     writingCompletion,
+    editingCompletion,
   };
 
   const planningProgress = calculatePlanningProgress(loaded.plan, loaded.chapters);

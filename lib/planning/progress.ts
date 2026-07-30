@@ -15,14 +15,14 @@ import { PLANNING_STEPS, type PlanningStepKey } from "./steps";
  *        positioning + title        10
  *        outline                    15
  *        chapter writing            30
- *        editing and formatting     10   (a later phase)
+ *        editing and formatting     10
  *        publishing preparation      5   (a later phase)
  *        launch preparation         10   (a later phase)
  *
- *    The three unbuilt stages are declared here rather than left implicit,
- *    so the bar never presents an unwritten book as nearly finished: a
- *    project with a fully drafted and approved manuscript lands at 75, not
- *    100, which is the honest number.
+ *    The two unbuilt stages are declared here rather than left implicit,
+ *    so the bar never presents an unpublished book as finished: a project
+ *    that is written, edited, and exported lands at 85, not 100, which is
+ *    the honest number.
  */
 export const PLANNING_SHARE_OF_PROJECT = 0.2;
 
@@ -37,10 +37,75 @@ export const OUTLINE_APPROVED_POINTS = 15;
 /** Overall points a fully drafted and approved manuscript is worth. */
 export const CHAPTER_WRITING_POINTS = 30;
 
-/** Stages that exist in the journey but are not built yet. */
+/** Overall points for editing, formatting, and a validated export. */
 export const EDITING_POINTS = 10;
+/** Stages that exist in the journey but are not built yet. */
 export const PUBLISHING_POINTS = 5;
 export const LAUNCH_POINTS = 10;
+
+/**
+ * How the 10 editing points are earned.
+ *
+ * Weighted toward the work that actually improves the book. Reviewing and
+ * resolving what the review found is 50% of the stage; matter, formatting,
+ * preview, and the export itself share the rest. Generating a file is
+ * worth only 10% on purpose — exporting an unreviewed manuscript is not
+ * the same as finishing one.
+ */
+export const EDITING_WEIGHTS = {
+  reviewStarted: 0.1,
+  issuesReviewed: 0.15,
+  revisionsResolved: 0.25,
+  frontMatter: 0.15,
+  backMatter: 0.1,
+  formatting: 0.1,
+  previewed: 0.05,
+  exported: 0.1,
+} as const;
+
+/**
+ * The editing stage's state, derived server-side from stored rows.
+ * Never accepted from a client, like every other progress input.
+ */
+export interface EditingProgressState {
+  reviewRun: boolean;
+  /** Every finding has been looked at — none left open. */
+  findingsReviewed: boolean;
+  /** No blocking findings remain open. */
+  blockingResolved: boolean;
+  frontMatterReady: boolean;
+  backMatterReady: boolean;
+  formattingConfigured: boolean;
+  previewed: boolean;
+  exportedSuccessfully: boolean;
+}
+
+export const EMPTY_EDITING_PROGRESS: EditingProgressState = {
+  reviewRun: false,
+  findingsReviewed: false,
+  blockingResolved: false,
+  frontMatterReady: false,
+  backMatterReady: false,
+  formattingConfigured: false,
+  previewed: false,
+  exportedSuccessfully: false,
+};
+
+/** 0-1, how far the editing and formatting stage has come. */
+export function calculateEditingCompletion(state: EditingProgressState): number {
+  const w = EDITING_WEIGHTS;
+  return Math.min(
+    (state.reviewRun ? w.reviewStarted : 0) +
+      (state.findingsReviewed ? w.issuesReviewed : 0) +
+      (state.blockingResolved ? w.revisionsResolved : 0) +
+      (state.frontMatterReady ? w.frontMatter : 0) +
+      (state.backMatterReady ? w.backMatter : 0) +
+      (state.formattingConfigured ? w.formatting : 0) +
+      (state.previewed ? w.previewed : 0) +
+      (state.exportedSuccessfully ? w.exported : 0),
+    1,
+  );
+}
 
 /**
  * The slice of a project's AI journey that feeds overall progress.
@@ -56,6 +121,11 @@ export interface AiProgressState {
    * figure the browser calculated.
    */
   writingCompletion?: number;
+  /**
+   * How far editing and formatting has come, 0–1. Derived from findings,
+   * matter, formatting, and export rows.
+   */
+  editingCompletion?: number;
 }
 
 export const EMPTY_AI_PROGRESS: AiProgressState = {
@@ -63,9 +133,10 @@ export const EMPTY_AI_PROGRESS: AiProgressState = {
   titleSelected: false,
   outlineStatus: "none",
   writingCompletion: 0,
+  editingCompletion: 0,
 };
 
-/** Overall points (0–55) contributed by the AI positioning through writing stages. */
+/** Overall points (0–65) contributed by positioning through editing. */
 export function calculateAiPoints(ai: AiProgressState): number {
   const positioning = ai.positioningAccepted ? POSITIONING_POINTS : 0;
   const title = ai.titleSelected ? TITLE_POINTS : 0;
@@ -78,7 +149,14 @@ export function calculateAiPoints(ai: AiProgressState): number {
   // Clamped rather than trusted: a completion figure outside 0–1 would
   // otherwise let a bad caller inflate the whole project's progress.
   const completion = Math.min(Math.max(ai.writingCompletion ?? 0, 0), 1);
-  return positioning + title + outline + completion * CHAPTER_WRITING_POINTS;
+  const editing = Math.min(Math.max(ai.editingCompletion ?? 0, 0), 1);
+  return (
+    positioning +
+    title +
+    outline +
+    completion * CHAPTER_WRITING_POINTS +
+    editing * EDITING_POINTS
+  );
 }
 
 /** Minimum number of chapters required before a plan may be completed. */
@@ -184,11 +262,15 @@ export function calculatePlanningProgress(plan: PlanInput, chapters: ChaptersInp
 }
 
 /**
- * Overall project progress, 0–100. Planning contributes at most 20 and the
- * AI stages — positioning, title, outline, and chapter writing — at most 55
- * more, so a fully drafted manuscript reads 75 and the remaining 25 belongs
- * to editing, publishing preparation, and launch. Callers without AI state
- * (e.g. pure-planning paths) may omit it and get planning-only progress.
+ * Overall project progress, 0–100.
+ *
+ * Planning contributes at most 20, and the AI stages — positioning, title,
+ * outline, chapter writing, and editing — at most 65 more. A manuscript
+ * that is written, edited, formatted, and successfully exported therefore
+ * reads **85**, with the remaining 15 belonging to publishing preparation
+ * and launch. Exporting a file is not publishing a book, and the number
+ * says so. Callers without AI state may omit it and get planning-only
+ * progress.
  */
 export function calculateProjectProgress(
   plan: PlanInput,
