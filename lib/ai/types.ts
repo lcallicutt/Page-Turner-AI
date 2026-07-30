@@ -12,9 +12,60 @@ export const GENERATION_KINDS = [
   "titles",
   "outline",
   "outline-chapter",
+  // Phase 4: chapter writing.
+  "chapter-draft-generation",
+  "chapter-section-generation",
+  "chapter-introduction-generation",
+  "chapter-conclusion-generation",
+  "chapter-transition-generation",
+  "chapter-summary-generation",
+  "rewrite-selection",
+  "expand-selection",
+  "shorten-selection",
+  "simplify-selection",
+  "strengthen-selection",
+  "tone-adjustment",
+  "clarity-improvement",
+  "grammar-improvement",
 ] as const;
 
 export type GenerationKind = (typeof GENERATION_KINDS)[number];
+
+/**
+ * How much work a generation kind represents.
+ *
+ * The usage page groups requests by this rather than listing eighteen
+ * kinds, because what an author wants to know is "how much of my allowance
+ * went on whole chapters versus small tweaks". It also gives billing
+ * somewhere obvious to hang differential pricing later without every
+ * caller having to learn a new vocabulary.
+ */
+export const GENERATION_WEIGHTS = {
+  "chapter-draft-generation": "chapter",
+  "chapter-section-generation": "section",
+  "chapter-introduction-generation": "section",
+  "chapter-conclusion-generation": "section",
+  "chapter-transition-generation": "small-edit",
+  "chapter-summary-generation": "small-edit",
+  "rewrite-selection": "small-edit",
+  "expand-selection": "small-edit",
+  "shorten-selection": "small-edit",
+  "simplify-selection": "small-edit",
+  "strengthen-selection": "small-edit",
+  "tone-adjustment": "small-edit",
+  "clarity-improvement": "small-edit",
+  "grammar-improvement": "small-edit",
+  positioning: "planning",
+  titles: "planning",
+  outline: "planning",
+  "outline-chapter": "planning",
+} as const satisfies Record<GenerationKind, string>;
+
+export type GenerationWeight = (typeof GENERATION_WEIGHTS)[GenerationKind];
+
+export function generationWeight(kind: GenerationKind): GenerationWeight {
+  return GENERATION_WEIGHTS[kind];
+}
 
 export function isGenerationKind(value: unknown): value is GenerationKind {
   return typeof value === "string" && (GENERATION_KINDS as readonly string[]).includes(value);
