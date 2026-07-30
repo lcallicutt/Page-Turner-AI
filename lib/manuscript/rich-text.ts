@@ -60,9 +60,10 @@ const NAMED_ENTITIES: Record<string, string> = {
 function decodeEntities(text: string): string {
   return text.replace(/&(#x?[0-9a-f]+|[a-z]+);/gi, (match, body: string) => {
     if (body.startsWith("#")) {
-      const codePoint = body.startsWith("#x") || body.startsWith("#X")
-        ? Number.parseInt(body.slice(2), 16)
-        : Number.parseInt(body.slice(1), 10);
+      const codePoint =
+        body.startsWith("#x") || body.startsWith("#X")
+          ? Number.parseInt(body.slice(2), 16)
+          : Number.parseInt(body.slice(1), 10);
       if (!Number.isFinite(codePoint) || codePoint <= 0 || codePoint > 0x10ffff) return "";
       try {
         return String.fromCodePoint(codePoint);
@@ -243,7 +244,10 @@ export function richTextToPlainText(html: string | null | undefined): string {
   text = text.replace(/<[^>]*>/g, "");
   text = decodeEntities(text);
   text = stripControlCharacters(text);
-  return text.replace(/[ \t]+/g, " ").replace(/\n{3,}/g, "\n\n").trim();
+  return text
+    .replace(/[ \t]+/g, " ")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
 }
 
 /**

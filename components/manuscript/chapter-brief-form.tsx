@@ -191,7 +191,11 @@ export function ChapterBriefForm({
                 onChange={(event) => set("targetWordCount", event.target.value)}
               />
             </Field>
-            <Field id="toneNotes" label="Tone for this chapter" hint="Overrides your usual voice.">
+            <Field
+              id="toneNotes"
+              label="Tone for this chapter"
+              hint="Overrides your usual voice."
+            >
               <Input
                 id="toneNotes"
                 value={values.toneNotes}
@@ -202,7 +206,7 @@ export function ChapterBriefForm({
           </div>
 
           {error ? (
-            <p role="alert" className="text-sm text-destructive">
+            <p role="alert" className="text-destructive text-sm">
               {error}
             </p>
           ) : null}
@@ -240,7 +244,7 @@ function Field({
   return (
     <div className="space-y-1.5">
       <Label htmlFor={id}>{label}</Label>
-      {hint ? <p className="text-sm text-muted-foreground">{hint}</p> : null}
+      {hint ? <p className="text-muted-foreground text-sm">{hint}</p> : null}
       {children}
     </div>
   );

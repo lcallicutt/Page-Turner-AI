@@ -9,9 +9,7 @@ export function readingTime(wordCount: number): string {
   if (minutes < 60) return `${minutes} minute${minutes === 1 ? "" : "s"}`;
   const hours = Math.floor(minutes / 60);
   const rest = minutes % 60;
-  return rest === 0
-    ? `${hours} hour${hours === 1 ? "" : "s"}`
-    : `${hours}h ${rest}m`;
+  return rest === 0 ? `${hours} hour${hours === 1 ? "" : "s"}` : `${hours}h ${rest}m`;
 }
 
 /**

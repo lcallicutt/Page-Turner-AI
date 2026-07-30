@@ -97,7 +97,7 @@ export default async function ChapterPage({
       />
 
       {brief === null ? (
-        <p className="text-sm text-muted-foreground">
+        <p className="text-muted-foreground text-sm">
           No brief yet.{" "}
           <Link
             href={`/dashboard/projects/${projectId}/manuscript/chapters/${chapterId}/brief`}
@@ -110,7 +110,7 @@ export default async function ChapterPage({
       ) : null}
 
       {sources.length === 0 ? (
-        <p className="text-sm text-muted-foreground">
+        <p className="text-muted-foreground text-sm">
           No sources attached. Adding your own notes, stories, and data from the{" "}
           <Link
             href={`/dashboard/projects/${projectId}/manuscript/sources`}

@@ -44,14 +44,14 @@ export function ChapterReviewActions({
   return (
     <div className="space-y-2 rounded-lg border p-4">
       {error ? (
-        <p role="alert" className="text-sm text-destructive">
+        <p role="alert" className="text-destructive text-sm">
           {error}
         </p>
       ) : null}
 
       {isApproved ? (
         <>
-          <p className="text-sm text-muted-foreground">
+          <p className="text-muted-foreground text-sm">
             This chapter is approved and locked for editing. Reopen it to make changes — your
             history is kept either way.
           </p>
@@ -66,7 +66,7 @@ export function ChapterReviewActions({
         </>
       ) : (
         <>
-          <p className="text-sm text-muted-foreground">
+          <p className="text-muted-foreground text-sm">
             Approving locks the chapter so it can&apos;t be edited or overwritten by accident.
             You can reopen it any time.
           </p>
@@ -79,14 +79,14 @@ export function ChapterReviewActions({
             Approve this chapter
           </Button>
           {!canApprove ? (
-            <p className="text-sm text-muted-foreground">
+            <p className="text-muted-foreground text-sm">
               Write the chapter before approving it.
             </p>
           ) : null}
         </>
       )}
 
-      <p className="pt-1 text-xs text-muted-foreground">
+      <p className="text-muted-foreground pt-1 text-xs">
         <a
           href={`/dashboard/projects/${projectId}/manuscript`}
           className="underline underline-offset-4"

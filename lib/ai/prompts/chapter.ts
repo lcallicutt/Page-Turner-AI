@@ -149,7 +149,10 @@ function briefBlocks(brief: ChapterBrief | null): string {
   return joinBlocks([
     userDataBlock("chapter purpose", brief.purpose),
     userDataBlock("chapter key points", brief.keyPoints),
-    userDataBlock("what the reader should be able to do after this chapter", brief.readerOutcome),
+    userDataBlock(
+      "what the reader should be able to do after this chapter",
+      brief.readerOutcome,
+    ),
     userDataBlock("material the author insists is included", brief.mustInclude),
     userDataBlock("material the author insists is left out", brief.mustAvoid),
     userDataBlock("how the author wants the chapter to open", brief.openingHook),
@@ -176,7 +179,9 @@ function outlineChapterBlocks(chapter: OutlineChapter | null): string {
  * author's lived experience it may draw on, while a "statistic" is a
  * number it may cite but must not extrapolate from.
  */
-function sourceBlocks(sources: { source: ProjectSource; link: { note: string | null } }[]): string {
+function sourceBlocks(
+  sources: { source: ProjectSource; link: { note: string | null } }[],
+): string {
   if (sources.length === 0) return "";
   const rendered = sources.map(({ source, link }) => {
     const parts = [
@@ -188,7 +193,11 @@ function sourceBlocks(sources: { source: ProjectSource; link: { note: string | n
     ];
     return parts.filter(Boolean).join("\n");
   });
-  return userDataBlock("author's own source material for this chapter", rendered.join("\n\n"), 24000);
+  return userDataBlock(
+    "author's own source material for this chapter",
+    rendered.join("\n\n"),
+    24000,
+  );
 }
 
 /**
@@ -404,11 +413,8 @@ export function buildChapterSummaryPrompt(context: {
   const user = [
     "Summarize this chapter as written.",
     userDataBlock("chapter title", context.chapter.title),
-    userDataBlock(
-      "chapter text",
-      richTextToPlainText(context.chapter.content),
-      24000,
-    ) || "(the chapter is empty)",
+    userDataBlock("chapter text", richTextToPlainText(context.chapter.content), 24000) ||
+      "(the chapter is empty)",
   ].join("\n\n");
 
   return { system, user };
@@ -476,7 +482,8 @@ export function buildSelectionEditPrompt(context: SelectionEditContext): {
     "## The passage to revise",
     userDataBlock("selected passage", context.selection, 8000),
     "## Surrounding text, for context only — do not revise it",
-    userDataBlock("text before the selection", context.contextBefore, 2000) || "(start of chapter)",
+    userDataBlock("text before the selection", context.contextBefore, 2000) ||
+      "(start of chapter)",
     userDataBlock("text after the selection", context.contextAfter, 2000) || "(end of chapter)",
     "## Where this sits",
     userDataBlock("chapter title", context.chapter.title),

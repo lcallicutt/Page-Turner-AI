@@ -72,13 +72,13 @@ export function SourceLibrary({
   return (
     <div className="space-y-4">
       {error ? (
-        <p role="alert" className="text-sm text-destructive">
+        <p role="alert" className="text-destructive text-sm">
           {error}
         </p>
       ) : null}
 
       {sources.length === 0 && !showForm ? (
-        <p className="text-sm text-muted-foreground">No sources yet.</p>
+        <p className="text-muted-foreground text-sm">No sources yet.</p>
       ) : null}
 
       <ul className="space-y-3">
@@ -127,7 +127,7 @@ export function SourceLibrary({
                   </div>
                 </CardHeader>
                 <CardContent>
-                  <p className="whitespace-pre-wrap text-sm text-muted-foreground">
+                  <p className="text-muted-foreground text-sm whitespace-pre-wrap">
                     {source.content.length > 400
                       ? `${source.content.slice(0, 400)}…`
                       : source.content}
@@ -233,7 +233,7 @@ function SourceForm({
 
           <div className="space-y-1.5">
             <Label htmlFor="source-content">The material</Label>
-            <p className="text-sm text-muted-foreground">
+            <p className="text-muted-foreground text-sm">
               Paste it in as it is. It stays private to this book.
             </p>
             <Textarea
@@ -248,7 +248,7 @@ function SourceForm({
 
           <div className="space-y-1.5">
             <Label htmlFor="source-attribution">Where it came from</Label>
-            <p className="text-sm text-muted-foreground">
+            <p className="text-muted-foreground text-sm">
               Optional. Stored and quoted exactly as you write it — nothing is invented or
               &ldquo;verified&rdquo; for you.
             </p>
@@ -261,7 +261,7 @@ function SourceForm({
           </div>
 
           {error ? (
-            <p role="alert" className="text-sm text-destructive">
+            <p role="alert" className="text-destructive text-sm">
               {error}
             </p>
           ) : null}

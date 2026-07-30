@@ -504,10 +504,7 @@ export function composeChapterFromSections(
 }
 
 function escapeHeading(title: string): string {
-  return title
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;");
+  return title.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
 
 // ---------------------------------------------------------------------------

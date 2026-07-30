@@ -1,11 +1,4 @@
-import {
-  index,
-  integer,
-  pgEnum,
-  pgTable,
-  timestamp,
-  uuid,
-} from "drizzle-orm/pg-core";
+import { index, integer, pgEnum, pgTable, timestamp, uuid } from "drizzle-orm/pg-core";
 import { outlines } from "./outlines";
 import { projects } from "./projects";
 import { users } from "./users";

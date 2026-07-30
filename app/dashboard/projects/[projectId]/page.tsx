@@ -87,7 +87,10 @@ export default async function ProjectOverviewPage({
       title: "Chapter Writing Studio",
       // "Done" means every chapter approved, not merely drafted — the
       // same bar the manuscript status uses.
-      done: manuscriptStats !== null && manuscriptStats.approvedCount === manuscriptStats.chapterCount && manuscriptStats.chapterCount > 0,
+      done:
+        manuscriptStats !== null &&
+        manuscriptStats.approvedCount === manuscriptStats.chapterCount &&
+        manuscriptStats.chapterCount > 0,
       doneLabel: "Complete",
       inProgress: manuscriptStats !== null && manuscriptStats.startedCount > 0,
     },
@@ -192,8 +195,8 @@ export default async function ProjectOverviewPage({
             </CardTitle>
             <CardDescription>
               {formatWordCount(manuscriptStats.totalWords)} words written across{" "}
-              {manuscriptStats.chapterCount} chapters ·{" "}
-              {manuscriptStats.draftedCount} drafted · {manuscriptStats.approvedCount} approved
+              {manuscriptStats.chapterCount} chapters · {manuscriptStats.draftedCount} drafted ·{" "}
+              {manuscriptStats.approvedCount} approved
             </CardDescription>
           </CardHeader>
           <CardContent>

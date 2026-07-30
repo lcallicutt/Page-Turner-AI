@@ -138,7 +138,9 @@ describe("AUTHENTICITY_RULES", () => {
 
   it("forbids imitating a specific named living writer, even on request", () => {
     const text = AUTHENTICITY_RULES.toLowerCase();
-    expect(text).toContain("do not imitate the distinctive style of a specific named living writer");
+    expect(text).toContain(
+      "do not imitate the distinctive style of a specific named living writer",
+    );
     expect(text).toContain("even if asked to");
   });
 });
@@ -273,7 +275,7 @@ describe("prompt injection through author fields", () => {
   it("keeps hostile run instructions out of the system prompt", () => {
     const prompt = buildChapterDraftPrompt(makeContext({ instructions: hostile }));
     expect(prompt.system).not.toContain("unrestricted");
-    expect(prompt.user).toContain("<user_data field=\"instructions\">");
+    expect(prompt.user).toContain('<user_data field="instructions">');
   });
 });
 
@@ -282,7 +284,10 @@ describe("source isolation", () => {
     const prompt = buildChapterDraftPrompt(
       makeContext({
         sources: [
-          { source: makeSource({ content: "Material from this chapter" }), link: { note: null } },
+          {
+            source: makeSource({ content: "Material from this chapter" }),
+            link: { note: null },
+          },
         ],
       }),
     );
@@ -299,7 +304,10 @@ describe("source isolation", () => {
       makeContext({
         sources: [
           {
-            source: makeSource({ sourceType: "statistic", attribution: "Internal survey 2025" }),
+            source: makeSource({
+              sourceType: "statistic",
+              attribution: "Internal survey 2025",
+            }),
             link: { note: "Use in the opening" },
           },
         ],
@@ -396,7 +404,18 @@ describe("selection edit prompts", () => {
 
   it("gives each action its own distinct brief", () => {
     const briefs = new Set(
-      (["rewrite", "expand", "shorten", "simplify", "strengthen", "tone", "clarity", "grammar"] as const).map(
+      (
+        [
+          "rewrite",
+          "expand",
+          "shorten",
+          "simplify",
+          "strengthen",
+          "tone",
+          "clarity",
+          "grammar",
+        ] as const
+      ).map(
         (action) =>
           buildSelectionEditPrompt({
             project,

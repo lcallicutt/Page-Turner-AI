@@ -87,10 +87,8 @@ export function WritingProfileForm({
   const [message, setMessage] = React.useState<string | null>(null);
   const [error, setError] = React.useState<string | null>(null);
 
-  const set = <K extends keyof WritingProfileValues>(
-    key: K,
-    value: WritingProfileValues[K],
-  ) => setValues((current) => ({ ...current, [key]: value }));
+  const set = <K extends keyof WritingProfileValues>(key: K, value: WritingProfileValues[K]) =>
+    setValues((current) => ({ ...current, [key]: value }));
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -252,7 +250,7 @@ export function WritingProfileForm({
           </div>
 
           {error ? (
-            <p role="alert" className="text-sm text-destructive">
+            <p role="alert" className="text-destructive text-sm">
               {error}
             </p>
           ) : null}

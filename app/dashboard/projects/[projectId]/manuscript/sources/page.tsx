@@ -45,11 +45,11 @@ export default async function SourcesPage({
 
       <header>
         <h1 className="text-2xl font-semibold">Source library</h1>
-        <p className="mt-1 text-muted-foreground">
+        <p className="text-muted-foreground mt-1">
           Your own material: notes, stories you lived, quotes you gathered, numbers you can
           vouch for. This is what stops a draft sounding like it could be anyone&apos;s book.
         </p>
-        <p className="mt-2 text-sm text-muted-foreground">
+        <p className="text-muted-foreground mt-2 text-sm">
           Sources are private to this book. Nothing here is shared between your projects, and
           only what you attach to a chapter is ever sent when that chapter is written.
         </p>

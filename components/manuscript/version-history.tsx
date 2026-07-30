@@ -85,13 +85,13 @@ export function VersionHistory({
       </CardHeader>
       <CardContent className="space-y-2">
         {error ? (
-          <p role="alert" className="text-sm text-destructive">
+          <p role="alert" className="text-destructive text-sm">
             {error}
           </p>
         ) : null}
 
         {versions.length === 0 ? (
-          <p className="text-sm text-muted-foreground">
+          <p className="text-muted-foreground text-sm">
             No versions yet. One is written every time this chapter changes.
           </p>
         ) : (
@@ -113,7 +113,7 @@ export function VersionHistory({
                   <span className="w-12 shrink-0 font-mono text-sm">v{version.version}</span>
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-medium">{version.title}</p>
-                    <p className="text-xs text-muted-foreground">
+                    <p className="text-muted-foreground text-xs">
                       {new Date(version.createdAt).toLocaleString()} ·{" "}
                       {formatWordCount(version.wordCount)} words
                     </p>

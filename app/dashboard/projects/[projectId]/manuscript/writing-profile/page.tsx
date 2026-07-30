@@ -41,7 +41,7 @@ export default async function WritingProfilePage({
 
       <header>
         <h1 className="text-2xl font-semibold">Your writing voice</h1>
-        <p className="mt-1 text-muted-foreground">
+        <p className="text-muted-foreground mt-1">
           How your book should sound. Every chapter and every edit is written to match these
           settings, so it&apos;s worth a few minutes now.
         </p>

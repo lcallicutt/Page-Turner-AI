@@ -164,7 +164,7 @@ export const RichTextEditor = React.forwardRef<RichTextEditorHandle, RichTextEdi
     ];
 
     return (
-      <div className="rounded-lg border bg-background">
+      <div className="bg-background rounded-lg border">
         <div
           className="flex flex-wrap items-center gap-1 border-b px-2 py-1.5"
           role="toolbar"
@@ -178,19 +178,19 @@ export const RichTextEditor = React.forwardRef<RichTextEditorHandle, RichTextEdi
               disabled={disabled}
               aria-label={command.label}
               title={command.label}
-              className="rounded p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:pointer-events-none disabled:opacity-40"
+              className="text-muted-foreground hover:bg-muted hover:text-foreground rounded p-1.5 transition-colors disabled:pointer-events-none disabled:opacity-40"
             >
               <command.icon className="h-4 w-4" />
             </button>
           ))}
-          <span className="ml-auto pr-1 text-xs text-muted-foreground">
+          <span className="text-muted-foreground ml-auto pr-1 text-xs">
             Paste arrives as plain text
           </span>
         </div>
 
         <div className="relative">
           {isEmpty && placeholder ? (
-            <p className="pointer-events-none absolute left-4 top-4 text-muted-foreground">
+            <p className="text-muted-foreground pointer-events-none absolute top-4 left-4">
               {placeholder}
             </p>
           ) : null}
@@ -218,8 +218,5 @@ export const RichTextEditor = React.forwardRef<RichTextEditorHandle, RichTextEdi
 );
 
 function escapeHtml(text: string): string {
-  return text
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;");
+  return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }

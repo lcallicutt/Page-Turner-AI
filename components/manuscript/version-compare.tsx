@@ -44,7 +44,7 @@ export function VersionCompare({
       <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
         <CardTitle className="text-base">
           Comparing v{left.version} with v{right.version}
-          <span className="ml-2 font-normal text-muted-foreground">
+          <span className="text-muted-foreground ml-2 font-normal">
             {wordDelta === 0
               ? "same length"
               : `${wordDelta > 0 ? "+" : ""}${formatWordCount(Math.abs(wordDelta))} words`}
@@ -90,10 +90,8 @@ function Side({
   return (
     <div>
       <p className="mb-2 text-sm font-medium">{label}</p>
-      <p className="mb-2 text-xs text-muted-foreground">
-        {formatWordCount(wordCount)} words
-      </p>
-      <div className="space-y-2 rounded border bg-background p-3 text-sm">
+      <p className="text-muted-foreground mb-2 text-xs">{formatWordCount(wordCount)} words</p>
+      <div className="bg-background space-y-2 rounded border p-3 text-sm">
         {paragraphs.length === 0 ? (
           <p className="text-muted-foreground">(empty)</p>
         ) : (

@@ -100,7 +100,7 @@ export default async function ChapterReviewPage({
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-2xl font-semibold">Review — {chapter.title}</h1>
-          <p className="mt-1 text-muted-foreground">
+          <p className="text-muted-foreground mt-1">
             {formatWordCount(wordCount)} words · about {readingTime(wordCount)} to read
           </p>
         </div>
@@ -131,8 +131,10 @@ export default async function ChapterReviewPage({
                 />
                 <span className="min-w-0">
                   <span className="font-medium">{check.label}</span>
-                  <span className="sr-only">{check.passed ? " — passed" : " — needs attention"}</span>
-                  <span className="block text-muted-foreground">{check.detail}</span>
+                  <span className="sr-only">
+                    {check.passed ? " — passed" : " — needs attention"}
+                  </span>
+                  <span className="text-muted-foreground block">{check.detail}</span>
                 </span>
               </li>
             ))}
@@ -171,7 +173,7 @@ export default async function ChapterReviewPage({
               dangerouslySetInnerHTML={{ __html: chapter.content }}
             />
           ) : (
-            <p className="text-sm text-muted-foreground">
+            <p className="text-muted-foreground text-sm">
               This chapter has not been written yet.
             </p>
           )}

@@ -156,6 +156,14 @@ Current specs:
   Authenticated AI runs additionally require `AI_PROVIDER=mock` so no real
   Anthropic calls are made.
 
+- `manuscript.spec.ts` — the seven Phase 4 routes redirect signed-out
+  visitors, all five chapter/section generation endpoints return 401
+  without a session, and an unauthenticated response is checked not to
+  leak a stack trace, connection string, or provider name (runs
+  unconditionally). These are the tests guarding the worst regression the
+  phase could have: an endpoint that spends an author's AI allowance, or
+  exposes their unpublished book, reachable without a session.
+
 ### Authenticated mode (optional)
 
 The authenticated specs are skipped unless `E2E_CLERK_USER_EMAIL` /
@@ -177,3 +185,33 @@ npm run typecheck    # TypeScript strict mode
 npm run lint         # ESLint (next/core-web-vitals + TS + prettier compat)
 npm run format:check # Prettier
 ```
+
+## Every regression test is checked against the bug it describes
+
+A test that passes on first run has proved nothing yet. Before a suite in
+Phase 3 or Phase 4 was trusted, the bug it was written for was
+deliberately reintroduced and the suite re-run:
+
+| Bug reintroduced                              | Tests that failed                                |
+| --------------------------------------------- | ------------------------------------------------ |
+| Sanitizer allow-list disabled                 | 2 (javascript: URL, onerror handler)             |
+| Chapter version check removed                 | 2 (stale save, simultaneous saves)               |
+| Version N snapshots the _old_ text            | 3 (version semantics, restore, concurrent saves) |
+| Chapter title leaked into the system prompt   | 1 (user content in system prompt)                |
+| `locateSelection` accepts anything            | 1 (selection not in chapter)                     |
+| `target_id` dropped from the audit insert     | 2 (audit row, concurrent chapters)               |
+| Stale write swallowed instead of failing      | 2 (edit preserved, slot refunded)                |
+| Manuscript API routes removed from middleware | 6 (all endpoint 401s)                            |
+
+This caught two vacuous tests in Phase 3 that passed against the buggy
+implementation. It is cheap and worth doing every time.
+
+## A gap worth remembering
+
+Integration tests connect through `node-postgres`, while production uses
+the Neon serverless driver. Phase 3 shipped a broken `db.transaction`
+because the two support different features and the tests exercised the
+one that worked. The lesson generalizes: a test double that is _more_
+capable than production hides exactly the bugs worth finding. Where a
+behaviour depends on the driver rather than on SQL, assert on the driver
+itself — `tests/unit/db-driver.test.ts` does.

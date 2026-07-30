@@ -68,13 +68,13 @@ export function ChapterSourcePicker({
       </CardHeader>
       <CardContent className="space-y-2">
         {error ? (
-          <p role="alert" className="text-sm text-destructive">
+          <p role="alert" className="text-destructive text-sm">
             {error}
           </p>
         ) : null}
 
         {sources.length === 0 ? (
-          <p className="text-sm text-muted-foreground">
+          <p className="text-muted-foreground text-sm">
             No sources in this project yet.{" "}
             <Link href={emptyHref} className="underline underline-offset-4">
               Add your notes, stories, and data
@@ -85,7 +85,7 @@ export function ChapterSourcePicker({
           <ul className="space-y-1.5">
             {sources.map((source) => (
               <li key={source.id}>
-                <label className="flex cursor-pointer items-center gap-3 rounded-md border p-2.5 transition-colors hover:bg-muted/50">
+                <label className="hover:bg-muted/50 flex cursor-pointer items-center gap-3 rounded-md border p-2.5 transition-colors">
                   <input
                     type="checkbox"
                     checked={source.linked}
@@ -96,7 +96,7 @@ export function ChapterSourcePicker({
                   <span className="min-w-0 flex-1 truncate text-sm">{source.title}</span>
                   <Badge variant="outline">{source.sourceType}</Badge>
                   {busy === source.id ? (
-                    <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
+                    <Loader2 className="text-muted-foreground h-4 w-4 animate-spin" />
                   ) : null}
                 </label>
               </li>

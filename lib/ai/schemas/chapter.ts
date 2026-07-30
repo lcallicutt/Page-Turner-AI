@@ -60,9 +60,7 @@ export const editSuggestionOutputSchema = z.object({
 
 /** A recap of a chapter as it currently stands. */
 export const chapterSummaryOutputSchema = z.object({
-  summary: z
-    .string()
-    .describe("Three to five sentences summarizing the chapter as written."),
+  summary: z.string().describe("Three to five sentences summarizing the chapter as written."),
   keyTakeaways: z
     .array(z.string())
     .describe("The two to five things a reader carries away from this chapter."),

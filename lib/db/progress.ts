@@ -5,10 +5,7 @@ import { projects } from "@/db/schema";
 import { findOwnedProjectWithPlan } from "@/lib/db/projects";
 import { findAcceptedPositioning } from "@/lib/db/ai";
 import { findManuscript, listChapterSummaries } from "@/lib/db/manuscript";
-import {
-  calculateManuscriptStats,
-  calculateWritingCompletion,
-} from "@/lib/manuscript/stats";
+import { calculateManuscriptStats, calculateWritingCompletion } from "@/lib/manuscript/stats";
 import {
   calculatePlanningProgress,
   calculateProjectProgress,

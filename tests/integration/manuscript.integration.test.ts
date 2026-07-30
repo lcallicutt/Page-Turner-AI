@@ -525,10 +525,12 @@ describeIfDb("Phase 4 manuscript against a real database", () => {
       const [empty] = await db!
         .insert(schema.manuscriptChapters)
         .values({
-          manuscriptId: (await db!
-            .select({ id: schema.manuscripts.id })
-            .from(schema.manuscripts)
-            .where(eq(schema.manuscripts.projectId, projectId)))[0].id,
+          manuscriptId: (
+            await db!
+              .select({ id: schema.manuscripts.id })
+              .from(schema.manuscripts)
+              .where(eq(schema.manuscripts.projectId, projectId))
+          )[0].id,
           projectId,
           userId: ownerId,
           chapterNumber: 99,

@@ -117,7 +117,10 @@ describeIfDb("Phase 4 chapter generation against a real database", () => {
           title: "Second Chapter",
         },
       ])
-      .returning({ id: schema.manuscriptChapters.id, sortOrder: schema.manuscriptChapters.sortOrder });
+      .returning({
+        id: schema.manuscriptChapters.id,
+        sortOrder: schema.manuscriptChapters.sortOrder,
+      });
     chapterA = created.find((c) => c.sortOrder === 0)!.id;
     chapterB = created.find((c) => c.sortOrder === 1)!.id;
   });
@@ -158,9 +161,18 @@ describeIfDb("Phase 4 chapter generation against a real database", () => {
       // Only the seven allowed tags appear.
       const tags = Array.from(chapter!.content.matchAll(/<\/?([a-z0-9]+)/g)).map((m) => m[1]);
       for (const tag of tags) {
-        expect(["p", "h2", "h3", "blockquote", "ul", "ol", "li", "strong", "em", "br"]).toContain(
-          tag,
-        );
+        expect([
+          "p",
+          "h2",
+          "h3",
+          "blockquote",
+          "ul",
+          "ol",
+          "li",
+          "strong",
+          "em",
+          "br",
+        ]).toContain(tag);
       }
     });
 

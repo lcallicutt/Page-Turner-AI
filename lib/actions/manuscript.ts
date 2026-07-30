@@ -543,12 +543,12 @@ export async function deleteSectionAction(input: unknown): Promise<ActionResult>
     const deleted = await db
       .delete(chapterSections)
       .where(
-        and(
-          eq(chapterSections.id, parsed.data.sectionId),
-          eq(chapterSections.userId, userId),
-        ),
+        and(eq(chapterSections.id, parsed.data.sectionId), eq(chapterSections.userId, userId)),
       )
-      .returning({ chapterId: chapterSections.chapterId, projectId: chapterSections.projectId });
+      .returning({
+        chapterId: chapterSections.chapterId,
+        projectId: chapterSections.projectId,
+      });
     if (deleted.length === 0) return failure("That section could not be found.");
 
     revalidateChapter(deleted[0].projectId, deleted[0].chapterId);

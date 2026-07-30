@@ -63,8 +63,7 @@ export function SectionList({
         body: JSON.stringify({}),
       });
       const payload = (await response.json()) as
-        | { ok: true; data: unknown }
-        | { ok: false; error: string };
+        { ok: true; data: unknown } | { ok: false; error: string };
       if (!payload.ok) setError(payload.error);
       else router.refresh();
     } catch {
@@ -116,13 +115,13 @@ export function SectionList({
       </CardHeader>
       <CardContent className="space-y-3">
         {error ? (
-          <p role="alert" className="text-sm text-destructive">
+          <p role="alert" className="text-destructive text-sm">
             {error}
           </p>
         ) : null}
 
         {sections.length === 0 ? (
-          <p className="text-sm text-muted-foreground">
+          <p className="text-muted-foreground text-sm">
             No sections. Add one if you&apos;d rather write this chapter in pieces.
           </p>
         ) : (
@@ -135,10 +134,10 @@ export function SectionList({
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-medium">{section.title}</p>
                   {section.summary ? (
-                    <p className="truncate text-sm text-muted-foreground">{section.summary}</p>
+                    <p className="text-muted-foreground truncate text-sm">{section.summary}</p>
                   ) : null}
                 </div>
-                <span className="text-sm text-muted-foreground">
+                <span className="text-muted-foreground text-sm">
                   {formatWordCount(section.wordCount)} words
                 </span>
                 <Badge variant={section.status === "drafted" ? "secondary" : "outline"}>
@@ -208,7 +207,7 @@ export function SectionList({
         </div>
 
         {draftedCount > 0 ? (
-          <p className="text-xs text-muted-foreground">
+          <p className="text-muted-foreground text-xs">
             Folding replaces the chapter text. Your current version is saved to history first,
             so you can always get it back.
           </p>

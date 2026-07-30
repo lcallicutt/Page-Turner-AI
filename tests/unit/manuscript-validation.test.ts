@@ -107,9 +107,9 @@ describe("ids must be well-formed", () => {
     expect(restoreChapterVersionSchema.safeParse({ chapterId: UUID, version: 0 }).success).toBe(
       false,
     );
-    expect(restoreChapterVersionSchema.safeParse({ chapterId: UUID, version: -1 }).success).toBe(
-      false,
-    );
+    expect(
+      restoreChapterVersionSchema.safeParse({ chapterId: UUID, version: -1 }).success,
+    ).toBe(false);
   });
 });
 
@@ -187,8 +187,11 @@ describe("every free-text field is bounded", () => {
 describe("enumerated fields reject anything unlisted", () => {
   it("rejects an unknown edit action", () => {
     expect(
-      editSelectionSchema.safeParse({ chapterId: UUID, action: "delete-everything", selection: "x" })
-        .success,
+      editSelectionSchema.safeParse({
+        chapterId: UUID,
+        action: "delete-everything",
+        selection: "x",
+      }).success,
     ).toBe(false);
   });
 
@@ -245,9 +248,9 @@ describe("word targets are sanity-bounded", () => {
   });
 
   it("accepts a sensible one", () => {
-    expect(chapterBriefSchema.safeParse({ chapterId: UUID, targetWordCount: 2500 }).success).toBe(
-      true,
-    );
+    expect(
+      chapterBriefSchema.safeParse({ chapterId: UUID, targetWordCount: 2500 }).success,
+    ).toBe(true);
   });
 
   it("treats a missing target as no target rather than zero", () => {

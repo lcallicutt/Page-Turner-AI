@@ -66,7 +66,7 @@ export default async function ChapterVersionsPage({
 
       <header>
         <h1 className="text-2xl font-semibold">History — {chapter.title}</h1>
-        <p className="mt-1 text-muted-foreground">
+        <p className="text-muted-foreground mt-1">
           Every draft, edit, and applied suggestion is kept. Restoring adds a new version rather
           than deleting anything, so you can always undo an undo.
         </p>

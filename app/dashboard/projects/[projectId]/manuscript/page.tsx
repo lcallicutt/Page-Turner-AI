@@ -66,7 +66,7 @@ export default async function ManuscriptPage({
       <div className="mx-auto max-w-3xl space-y-6 py-8">
         <header>
           <h1 className="text-2xl font-semibold">Chapter Writing Studio</h1>
-          <p className="mt-1 text-muted-foreground">
+          <p className="text-muted-foreground mt-1">
             Turn your approved outline into a written manuscript, one chapter at a time.
           </p>
         </header>
@@ -112,10 +112,8 @@ export default async function ManuscriptPage({
     <div className="mx-auto max-w-5xl space-y-6 py-8">
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold">
-            {project.selectedTitle ?? project.title}
-          </h1>
-          <p className="mt-1 text-muted-foreground">
+          <h1 className="text-2xl font-semibold">{project.selectedTitle ?? project.title}</h1>
+          <p className="text-muted-foreground mt-1">
             {stats.chapterCount} chapters · {formatWordCount(stats.totalWords)} words written
             {stats.targetWords ? ` of ${formatWordCount(stats.targetWords)}` : ""}
           </p>
@@ -171,7 +169,9 @@ export default async function ManuscriptPage({
           icon={Check}
           label="Chapters approved"
           value={`${stats.approvedCount} / ${stats.chapterCount}`}
-          detail={stats.approvedCount === stats.chapterCount ? "Manuscript complete" : "Keep going"}
+          detail={
+            stats.approvedCount === stats.chapterCount ? "Manuscript complete" : "Keep going"
+          }
         />
       </div>
 
@@ -187,7 +187,7 @@ export default async function ManuscriptPage({
         </CardHeader>
         <CardContent className="space-y-2">
           {chapters.length === 0 ? (
-            <p className="text-sm text-muted-foreground">
+            <p className="text-muted-foreground text-sm">
               This manuscript has no chapters yet.
             </p>
           ) : (
@@ -203,13 +203,13 @@ export default async function ManuscriptPage({
                 <Link
                   key={chapter.id}
                   href={`/dashboard/projects/${projectId}/manuscript/chapters/${chapter.id}`}
-                  className="flex flex-wrap items-center gap-3 rounded-lg border p-3 transition-colors hover:bg-muted/50"
+                  className="hover:bg-muted/50 flex flex-wrap items-center gap-3 rounded-lg border p-3 transition-colors"
                 >
-                  <span className="w-8 shrink-0 text-sm text-muted-foreground">
+                  <span className="text-muted-foreground w-8 shrink-0 text-sm">
                     {chapter.chapterNumber}
                   </span>
                   <span className="min-w-0 flex-1 font-medium">{chapter.title}</span>
-                  <span className="text-sm text-muted-foreground">
+                  <span className="text-muted-foreground text-sm">
                     {formatWordCount(chapter.wordCount)} words
                     {percent !== null ? ` · ${percent}%` : ""}
                   </span>
@@ -269,12 +269,12 @@ function StatCard({
   return (
     <Card>
       <CardContent className="pt-6">
-        <div className="flex items-center gap-2 text-muted-foreground">
+        <div className="text-muted-foreground flex items-center gap-2">
           <Icon className="h-4 w-4" />
           <span className="text-sm">{label}</span>
         </div>
         <p className="mt-2 text-2xl font-semibold">{value}</p>
-        <p className="text-sm text-muted-foreground">{detail}</p>
+        <p className="text-muted-foreground text-sm">{detail}</p>
       </CardContent>
     </Card>
   );

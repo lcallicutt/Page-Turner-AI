@@ -42,7 +42,8 @@ export function calculateManuscriptStats(
   const approvedCount = chapters.filter((c) => c.status === "approved").length;
   const startedCount = chapters.filter((c) => (c.wordCount || 0) > 0).length;
 
-  const target = typeof targetWordCount === "number" && targetWordCount > 0 ? targetWordCount : null;
+  const target =
+    typeof targetWordCount === "number" && targetWordCount > 0 ? targetWordCount : null;
 
   return {
     chapterCount,

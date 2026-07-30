@@ -121,13 +121,13 @@
     @apply mb-4;
   }
   .prose-chapter h2 {
-    @apply mb-3 mt-6 text-xl font-semibold first:mt-0;
+    @apply mt-6 mb-3 text-xl font-semibold first:mt-0;
   }
   .prose-chapter h3 {
-    @apply mb-2 mt-5 text-lg font-semibold first:mt-0;
+    @apply mt-5 mb-2 text-lg font-semibold first:mt-0;
   }
   .prose-chapter blockquote {
-    @apply my-4 border-l-2 border-muted-foreground/30 pl-4 italic text-muted-foreground;
+    @apply border-muted-foreground/30 text-muted-foreground my-4 border-l-2 pl-4 italic;
   }
   .prose-chapter ul {
     @apply mb-4 list-disc space-y-1 pl-6;

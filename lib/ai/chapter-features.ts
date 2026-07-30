@@ -225,9 +225,7 @@ async function persistChapterSummary(
   await db
     .update(manuscriptChapters)
     .set({ summary: summary.trim().slice(0, 3000), updatedAt: new Date() })
-    .where(
-      and(eq(manuscriptChapters.id, chapterId), eq(manuscriptChapters.userId, userId)),
-    );
+    .where(and(eq(manuscriptChapters.id, chapterId), eq(manuscriptChapters.userId, userId)));
 }
 
 // ---------------------------------------------------------------------------

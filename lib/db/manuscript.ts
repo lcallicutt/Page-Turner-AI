@@ -354,9 +354,10 @@ export async function getWritingTotals(
     .select({
       words: sql<number>`coalesce(sum(${manuscriptChapters.wordCount}), 0)`.mapWith(Number),
       chapters: sql<number>`count(*)`.mapWith(Number),
-      approved: sql<number>`count(*) filter (where ${manuscriptChapters.status} = 'approved')`.mapWith(
-        Number,
-      ),
+      approved:
+        sql<number>`count(*) filter (where ${manuscriptChapters.status} = 'approved')`.mapWith(
+          Number,
+        ),
     })
     .from(manuscriptChapters)
     .where(eq(manuscriptChapters.userId, userId));

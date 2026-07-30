@@ -79,3 +79,27 @@ one — long enough that a genuinely in-flight generation is never cut short.
 | ------------------------------ | ------- | ---------------------------- |
 | `AI_MONTHLY_DEFAULT_LIMIT`     | `50`    | Fallback monthly allowance   |
 | `user_access.ai_monthly_limit` | `0`     | Per-user override (0 = none) |
+
+## Phase 4: what counts, and what it is grouped as
+
+Every request counts as one, whatever its size: a full chapter draft, a
+single section, and a one-sentence grammar fix are each a single slot.
+
+Because eighteen generation kinds is more than an author wants to read,
+`GENERATION_WEIGHTS` in `lib/ai/types.ts` groups them into four buckets —
+`chapter`, `section`, `small-edit`, and `planning` — and
+`getUsageBreakdown` reports this month's totals per bucket on the usage
+page. The type requires every kind to have a weight, so a new kind cannot
+silently fall out of the breakdown.
+
+The breakdown counts successful and in-flight requests only. A failed
+generation had its slot refunded, so including it would report usage the
+author was never charged for.
+
+The refund rule extends naturally to Phase 4: a chapter draft discarded
+because the author edited mid-generation refunds its slot, because they
+kept nothing from it. A draft that _did_ land does not refund, even if a
+later step fails — they have the text.
+
+The grouping also gives billing somewhere obvious to hang differential
+pricing later without every caller learning a new vocabulary.

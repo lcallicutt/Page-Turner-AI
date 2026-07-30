@@ -74,7 +74,10 @@ describe("calculateWritingCompletion", () => {
   });
 
   it("is zero before anything is drafted", () => {
-    const stats = calculateManuscriptStats(chapters([0, "not-started"], [0, "not-started"]), null);
+    const stats = calculateManuscriptStats(
+      chapters([0, "not-started"], [0, "not-started"]),
+      null,
+    );
     expect(calculateWritingCompletion(stats)).toBe(0);
   });
 

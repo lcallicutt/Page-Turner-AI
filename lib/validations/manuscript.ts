@@ -143,9 +143,7 @@ export const saveChapterSchema = z.object({
     .trim()
     .min(1, "Chapters need a title.")
     .max(MANUSCRIPT_LIMITS.chapterTitle, "Keep chapter titles short."),
-  content: z
-    .string()
-    .max(MANUSCRIPT_LIMITS.content, "That chapter is too long to save."),
+  content: z.string().max(MANUSCRIPT_LIMITS.content, "That chapter is too long to save."),
 });
 
 export type SaveChapterInput = z.infer<typeof saveChapterSchema>;
@@ -174,22 +172,14 @@ export const compareChapterVersionsSchema = z.object({
 
 export const saveSectionSchema = z.object({
   sectionId: sectionIdSchema,
-  title: z
-    .string()
-    .trim()
-    .min(1, "Sections need a title.")
-    .max(MANUSCRIPT_LIMITS.sectionTitle),
+  title: z.string().trim().min(1, "Sections need a title.").max(MANUSCRIPT_LIMITS.sectionTitle),
   summary: boundedText(MANUSCRIPT_LIMITS.sectionSummary, "the section summary").optional(),
   content: z.string().max(MANUSCRIPT_LIMITS.sectionContent, "That section is too long."),
 });
 
 export const createSectionSchema = z.object({
   chapterId: chapterIdSchema,
-  title: z
-    .string()
-    .trim()
-    .min(1, "Sections need a title.")
-    .max(MANUSCRIPT_LIMITS.sectionTitle),
+  title: z.string().trim().min(1, "Sections need a title.").max(MANUSCRIPT_LIMITS.sectionTitle),
   summary: boundedText(MANUSCRIPT_LIMITS.sectionSummary, "the section summary").optional(),
 });
 
@@ -201,12 +191,16 @@ export const deleteSectionSchema = z.object({ sectionId: sectionIdSchema });
 
 export const sourceSchema = z.object({
   projectId: projectIdSchema,
-  title: z
-    .string()
-    .trim()
-    .min(1, "Sources need a title.")
-    .max(MANUSCRIPT_LIMITS.sourceTitle),
-  sourceType: z.enum(["note", "story", "quote", "statistic", "interview", "framework", "reference"]),
+  title: z.string().trim().min(1, "Sources need a title.").max(MANUSCRIPT_LIMITS.sourceTitle),
+  sourceType: z.enum([
+    "note",
+    "story",
+    "quote",
+    "statistic",
+    "interview",
+    "framework",
+    "reference",
+  ]),
   content: z
     .string()
     .trim()
@@ -290,10 +284,7 @@ export const editSelectionSchema = z.object({
     .string()
     .trim()
     .min(1, "Select some text first.")
-    .max(
-      MANUSCRIPT_LIMITS.selection,
-      "That selection is too long — select a smaller passage.",
-    ),
+    .max(MANUSCRIPT_LIMITS.selection, "That selection is too long — select a smaller passage."),
   instructions: boundedText(MANUSCRIPT_LIMITS.instructions, "your instructions").optional(),
 });
 

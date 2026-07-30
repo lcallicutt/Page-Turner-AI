@@ -52,9 +52,9 @@ export default async function ChapterBriefPage({
 
       <header>
         <h1 className="text-2xl font-semibold">Brief — {chapter.title}</h1>
-        <p className="mt-1 text-muted-foreground">
-          Tell the AI what this chapter is for. A brief is the single biggest difference
-          between a generic draft and one that sounds like your book.
+        <p className="text-muted-foreground mt-1">
+          Tell the AI what this chapter is for. A brief is the single biggest difference between
+          a generic draft and one that sounds like your book.
         </p>
       </header>
 

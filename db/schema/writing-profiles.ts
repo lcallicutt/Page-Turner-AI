@@ -14,7 +14,12 @@ export const writingFormalityEnum = pgEnum("writing_formality", [
 ]);
 
 /** How much of a device (humour, story, data) the author wants. */
-export const writingIntensityEnum = pgEnum("writing_intensity", ["none", "light", "moderate", "heavy"]);
+export const writingIntensityEnum = pgEnum("writing_intensity", [
+  "none",
+  "light",
+  "moderate",
+  "heavy",
+]);
 
 /** Reading level the prose targets. */
 export const readingLevelEnum = pgEnum("reading_level", [

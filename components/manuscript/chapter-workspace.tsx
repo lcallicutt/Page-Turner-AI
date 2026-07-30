@@ -40,7 +40,13 @@ const EDIT_LABELS: Record<EditAction, string> = {
 };
 
 type Proposal =
-  | { kind: "selection"; action: EditAction; original: string; revised: string; explanation: string }
+  | {
+      kind: "selection";
+      action: EditAction;
+      original: string;
+      revised: string;
+      explanation: string;
+    }
   | { kind: "part"; part: string; html: string };
 
 interface ChapterWorkspaceProps {
@@ -134,8 +140,7 @@ export function ChapterWorkspace({
           body: JSON.stringify(body),
         });
         const payload = (await response.json()) as
-          | { ok: true; data: unknown }
-          | { ok: false; error: string };
+          { ok: true; data: unknown } | { ok: false; error: string };
         if (!payload.ok) {
           setError(payload.error);
           return null;
@@ -234,7 +239,7 @@ export function ChapterWorkspace({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <Badge variant="secondary">Chapter {chapterNumber}</Badge>
-          <span className="text-sm text-muted-foreground">
+          <span className="text-muted-foreground text-sm">
             {formatWordCount(wordCount)} words
             {percentOfTarget !== null ? ` · ${percentOfTarget}% of target` : ""}
           </span>
@@ -244,12 +249,16 @@ export function ChapterWorkspace({
 
       {isApproved ? (
         <p className="rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950 dark:text-emerald-100">
-          This chapter is approved and read-only. Reopen it from the review page to make changes.
+          This chapter is approved and read-only. Reopen it from the review page to make
+          changes.
         </p>
       ) : null}
 
       {error ? (
-        <p role="alert" className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+        <p
+          role="alert"
+          className="border-destructive/40 bg-destructive/10 text-destructive rounded-md border px-3 py-2 text-sm"
+        >
           {error}
         </p>
       ) : null}
@@ -298,9 +307,9 @@ export function ChapterWorkspace({
       ) : null}
 
       {!isApproved ? (
-        <div className="space-y-3 rounded-lg border bg-muted/30 p-4">
+        <div className="bg-muted/30 space-y-3 rounded-lg border p-4">
           <div className="flex items-center gap-2">
-            <Sparkles className="h-4 w-4 text-muted-foreground" />
+            <Sparkles className="text-muted-foreground h-4 w-4" />
             <h2 className="text-sm font-medium">Writing help</h2>
           </div>
 
@@ -333,7 +342,7 @@ export function ChapterWorkspace({
           </div>
 
           <div className="border-t pt-3">
-            <p className="mb-2 text-xs text-muted-foreground">
+            <p className="text-muted-foreground mb-2 text-xs">
               {selection.trim()
                 ? `Editing ${selection.trim().split(/\s+/).length} selected words — you'll see the change before it's applied.`
                 : "Select text in the chapter to use these."}
@@ -377,40 +386,46 @@ function ProposalPanel({
   onDiscard: () => void;
 }) {
   return (
-    <div className="space-y-3 rounded-lg border border-primary/40 bg-primary/5 p-4">
+    <div className="border-primary/40 bg-primary/5 space-y-3 rounded-lg border p-4">
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-sm font-medium">
           {proposal.kind === "selection"
             ? `Suggested ${EDIT_LABELS[proposal.action].toLowerCase()}`
             : `Suggested ${proposal.part}`}
         </h2>
-        <span className="text-xs text-muted-foreground">Nothing is changed until you apply it</span>
+        <span className="text-muted-foreground text-xs">
+          Nothing is changed until you apply it
+        </span>
       </div>
 
       {proposal.kind === "selection" ? (
         <>
           <div className="grid gap-3 md:grid-cols-2">
             <div>
-              <p className="mb-1 text-xs font-medium uppercase text-muted-foreground">Your text</p>
-              <p className="whitespace-pre-wrap rounded border bg-background p-3 text-sm">
+              <p className="text-muted-foreground mb-1 text-xs font-medium uppercase">
+                Your text
+              </p>
+              <p className="bg-background rounded border p-3 text-sm whitespace-pre-wrap">
                 {proposal.original}
               </p>
             </div>
             <div>
-              <p className="mb-1 text-xs font-medium uppercase text-muted-foreground">Suggested</p>
+              <p className="text-muted-foreground mb-1 text-xs font-medium uppercase">
+                Suggested
+              </p>
               <div
-                className="prose-chapter rounded border bg-background p-3 text-sm"
+                className="prose-chapter bg-background rounded border p-3 text-sm"
                 // The server sanitized this into the seven-tag subset before
                 // it was returned; it is our own output, not the model's raw text.
                 dangerouslySetInnerHTML={{ __html: proposal.revised }}
               />
             </div>
           </div>
-          <p className="text-sm text-muted-foreground">{proposal.explanation}</p>
+          <p className="text-muted-foreground text-sm">{proposal.explanation}</p>
         </>
       ) : (
         <div
-          className="prose-chapter rounded border bg-background p-3 text-sm"
+          className="prose-chapter bg-background rounded border p-3 text-sm"
           dangerouslySetInnerHTML={{ __html: proposal.html }}
         />
       )}

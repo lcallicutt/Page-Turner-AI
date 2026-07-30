@@ -5,11 +5,7 @@ import { ArrowLeft } from "lucide-react";
 
 import { requireAuth } from "@/lib/auth/require-user";
 import { getCurrentUserId } from "@/lib/auth/current-user";
-import {
-  getUsageBreakdown,
-  getUsageSummary,
-  listUsagePeriods,
-} from "@/lib/ai/usage-service";
+import { getUsageBreakdown, getUsageSummary, listUsagePeriods } from "@/lib/ai/usage-service";
 import { Button } from "@/components/ui/button";
 import {
   Card,
