@@ -17,6 +17,24 @@ export const generationKindEnum = pgEnum("generation_kind", [
   "titles",
   "outline",
   "outline-chapter",
+  // Phase 4: chapter writing. Kinds are fine-grained on purpose — the
+  // usage page groups them into small edits, sections, and full chapters,
+  // which is only possible if the audit row records which one ran.
+  "chapter-draft-generation",
+  "chapter-section-generation",
+  "chapter-introduction-generation",
+  "chapter-conclusion-generation",
+  "chapter-transition-generation",
+  "chapter-summary-generation",
+  // Phase 4: AI edits applied to a selection the author highlighted.
+  "rewrite-selection",
+  "expand-selection",
+  "shorten-selection",
+  "simplify-selection",
+  "strengthen-selection",
+  "tone-adjustment",
+  "clarity-improvement",
+  "grammar-improvement",
 ]);
 
 export const generationStatusEnum = pgEnum("generation_status", [
@@ -45,6 +63,17 @@ export const aiGenerations = pgTable(
       .notNull()
       .references(() => projects.id, { onDelete: "cascade" }),
     kind: generationKindEnum("kind").notNull(),
+    /**
+     * What within the project this generation is about — a chapter id, a
+     * section id. Null for project-wide kinds (positioning, titles, the
+     * whole outline), which is what the duplicate-request index below
+     * keys off.
+     *
+     * Deliberately *not* a foreign key: generations outlive the rows they
+     * produced, and an audit trail that disappears when a chapter is
+     * deleted is not an audit trail.
+     */
+    targetId: uuid("target_id"),
     status: generationStatusEnum("status").notNull().default("pending"),
     /** Version of the prompt template used, e.g. "positioning-v1". */
     promptVersion: text("prompt_version").notNull(),
@@ -62,10 +91,18 @@ export const aiGenerations = pgTable(
   (table) => [
     index("ai_generations_user_created_idx").on(table.userId, table.createdAt),
     index("ai_generations_project_created_idx").on(table.projectId, table.createdAt),
-    // Duplicate-submission guard: at most one in-flight generation of a
-    // given kind per project. Enforced by the database, not just the UI.
+    index("ai_generations_target_idx").on(table.targetId, table.createdAt),
+    // Duplicate-submission guard: at most one in-flight generation per
+    // (project, kind, target). Enforced by the database, not just the UI.
+    //
+    // The coalesce matters. A plain three-column index would not constrain
+    // project-wide kinds at all, because NULL never conflicts with NULL in
+    // a unique index — Phase 3's guard would quietly stop working. Folding
+    // a null target down to the project id keeps those kinds locked exactly
+    // as before, while letting two *different* chapters draft at once
+    // instead of queueing a whole book behind one request.
     uniqueIndex("ai_generations_pending_unique")
-      .on(table.projectId, table.kind)
+      .on(table.projectId, table.kind, sql`coalesce(${table.targetId}, ${table.projectId})`)
       .where(sql`${table.status} = 'pending'`),
   ],
 );

@@ -19,6 +19,17 @@ export const activityTypeEnum = pgEnum("activity_type", [
   "outline_edited",
   "outline_restored",
   "outline_approved",
+  // Phase 4: chapter writing milestones.
+  "manuscript_initialized",
+  "chapter_generated",
+  "chapter_section_generated",
+  "chapter_edited",
+  "chapter_ai_edit_applied",
+  "chapter_restored",
+  "chapter_approved",
+  "chapter_reopened",
+  "writing_profile_updated",
+  "source_added",
 ]);
 
 /**
