@@ -1,9 +1,10 @@
 import "server-only";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, gte, ne, sql } from "drizzle-orm";
 import { getDb } from "@/lib/db";
-import { aiUsagePeriods, userAccess } from "@/db/schema";
+import { aiGenerations, aiUsagePeriods, userAccess } from "@/db/schema";
 import { getAiEnv } from "@/lib/env";
 import { AiError } from "./errors";
+import { generationWeight, type GenerationWeight } from "./types";
 
 /**
  * Monthly AI usage accounting.
@@ -140,4 +141,45 @@ export async function listUsagePeriods(userId: string, limit = 12) {
     .where(eq(aiUsagePeriods.userId, userId))
     .orderBy(sql`${aiUsagePeriods.periodStart} desc`)
     .limit(limit);
+}
+
+/**
+ * This month's requests, grouped by how much work each kind represents.
+ *
+ * Eighteen generation kinds is more than an author wants to read. What
+ * they actually want to know is where their allowance went: whole
+ * chapters, individual sections, or small edits. The grouping is derived
+ * from stored audit rows — a browser never reports its own totals.
+ *
+ * Only successful and in-flight requests are counted. A generation that
+ * failed had its slot refunded, so including it would show usage the
+ * author was not charged for.
+ */
+export async function getUsageBreakdown(
+  userId: string,
+  periodStart: string = currentPeriodStart(),
+): Promise<Record<GenerationWeight, number>> {
+  const db = getDb();
+  const rows = await db
+    .select({ kind: aiGenerations.kind, count: sql<number>`count(*)`.mapWith(Number) })
+    .from(aiGenerations)
+    .where(
+      and(
+        eq(aiGenerations.userId, userId),
+        ne(aiGenerations.status, "failed"),
+        gte(aiGenerations.createdAt, new Date(`${periodStart}T00:00:00Z`)),
+      ),
+    )
+    .groupBy(aiGenerations.kind);
+
+  const breakdown: Record<GenerationWeight, number> = {
+    chapter: 0,
+    section: 0,
+    "small-edit": 0,
+    planning: 0,
+  };
+  for (const row of rows) {
+    breakdown[generationWeight(row.kind)] += row.count;
+  }
+  return breakdown;
 }

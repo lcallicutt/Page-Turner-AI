@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, desc, eq, inArray } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { getDb, type DbExecutor } from "@/lib/db";
 import {
   chapterBriefs,
@@ -337,4 +337,29 @@ export async function countSourceUsage(
     counts.set(row.sourceId, (counts.get(row.sourceId) ?? 0) + 1);
   }
   return counts;
+}
+
+/**
+ * Word and chapter totals across every book the caller owns.
+ *
+ * Reads the stored counts rather than the chapter bodies: the dashboard
+ * needs three numbers, not megabytes of manuscript, and prose has no
+ * business being loaded for a summary card.
+ */
+export async function getWritingTotals(
+  userId: string,
+): Promise<{ words: number; chapters: number; approved: number }> {
+  const db = getDb();
+  const [row] = await db
+    .select({
+      words: sql<number>`coalesce(sum(${manuscriptChapters.wordCount}), 0)`.mapWith(Number),
+      chapters: sql<number>`count(*)`.mapWith(Number),
+      approved: sql<number>`count(*) filter (where ${manuscriptChapters.status} = 'approved')`.mapWith(
+        Number,
+      ),
+    })
+    .from(manuscriptChapters)
+    .where(eq(manuscriptChapters.userId, userId));
+
+  return row ?? { words: 0, chapters: 0, approved: 0 };
 }
