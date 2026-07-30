@@ -52,6 +52,8 @@ const AI_STAGE_ORDER = [
   "titles",
   "outline",
   "outline-approved",
+  "chapter-writing",
+  "manuscript-complete",
 ] as const;
 type AiStage = (typeof AI_STAGE_ORDER)[number];
 

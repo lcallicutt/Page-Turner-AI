@@ -9,9 +9,20 @@ import { PLANNING_STEPS, type PlanningStepKey } from "./steps";
  * 1. **Planning progress (0–100)** — how much of the planning workbook is
  *    done, weighted by section (this file's `calculatePlanningProgress`).
  * 2. **Overall project progress (0–100)** — how far the whole publishing
- *    journey has come. Phase 3 splits the journey's opening stretch into
- *    planning (20 points), positioning + title selection (10 points), and
- *    an approved outline (15 points): finishing all three lands at ≈45.
+ *    journey has come, weighted across its stages:
+ *
+ *        guided planning            20
+ *        positioning + title        10
+ *        outline                    15
+ *        chapter writing            30
+ *        editing and formatting     10   (a later phase)
+ *        publishing preparation      5   (a later phase)
+ *        launch preparation         10   (a later phase)
+ *
+ *    The three unbuilt stages are declared here rather than left implicit,
+ *    so the bar never presents an unwritten book as nearly finished: a
+ *    project with a fully drafted and approved manuscript lands at 75, not
+ *    100, which is the honest number.
  */
 export const PLANNING_SHARE_OF_PROJECT = 0.2;
 
@@ -23,6 +34,13 @@ export const TITLE_POINTS = 5;
 export const OUTLINE_DRAFT_POINTS = 8;
 /** Overall points awarded once the outline is approved (replaces draft credit). */
 export const OUTLINE_APPROVED_POINTS = 15;
+/** Overall points a fully drafted and approved manuscript is worth. */
+export const CHAPTER_WRITING_POINTS = 30;
+
+/** Stages that exist in the journey but are not built yet. */
+export const EDITING_POINTS = 10;
+export const PUBLISHING_POINTS = 5;
+export const LAUNCH_POINTS = 10;
 
 /**
  * The slice of a project's AI journey that feeds overall progress.
@@ -32,15 +50,22 @@ export interface AiProgressState {
   positioningAccepted: boolean;
   titleSelected: boolean;
   outlineStatus: "none" | "draft" | "approved";
+  /**
+   * How far chapter writing has come, 0–1. Computed from stored word
+   * counts and chapter statuses by lib/manuscript/stats.ts — never a
+   * figure the browser calculated.
+   */
+  writingCompletion?: number;
 }
 
 export const EMPTY_AI_PROGRESS: AiProgressState = {
   positioningAccepted: false,
   titleSelected: false,
   outlineStatus: "none",
+  writingCompletion: 0,
 };
 
-/** Overall points (0–25) contributed by the AI positioning/title/outline stages. */
+/** Overall points (0–55) contributed by the AI positioning through writing stages. */
 export function calculateAiPoints(ai: AiProgressState): number {
   const positioning = ai.positioningAccepted ? POSITIONING_POINTS : 0;
   const title = ai.titleSelected ? TITLE_POINTS : 0;
@@ -50,7 +75,10 @@ export function calculateAiPoints(ai: AiProgressState): number {
       : ai.outlineStatus === "draft"
         ? OUTLINE_DRAFT_POINTS
         : 0;
-  return positioning + title + outline;
+  // Clamped rather than trusted: a completion figure outside 0–1 would
+  // otherwise let a bad caller inflate the whole project's progress.
+  const completion = Math.min(Math.max(ai.writingCompletion ?? 0, 0), 1);
+  return positioning + title + outline + completion * CHAPTER_WRITING_POINTS;
 }
 
 /** Minimum number of chapters required before a plan may be completed. */
@@ -157,9 +185,10 @@ export function calculatePlanningProgress(plan: PlanInput, chapters: ChaptersInp
 
 /**
  * Overall project progress, 0–100. Planning contributes at most 20 and the
- * AI stages at most 25 more, so early milestones never present the whole
- * ebook as complete. Callers without AI state (e.g. pure-planning paths)
- * may omit it and get planning-only progress.
+ * AI stages — positioning, title, outline, and chapter writing — at most 55
+ * more, so a fully drafted manuscript reads 75 and the remaining 25 belongs
+ * to editing, publishing preparation, and launch. Callers without AI state
+ * (e.g. pure-planning paths) may omit it and get planning-only progress.
  */
 export function calculateProjectProgress(
   plan: PlanInput,

@@ -4,6 +4,11 @@ import { getDb } from "@/lib/db";
 import { projects } from "@/db/schema";
 import { findOwnedProjectWithPlan } from "@/lib/db/projects";
 import { findAcceptedPositioning } from "@/lib/db/ai";
+import { findManuscript, listChapterSummaries } from "@/lib/db/manuscript";
+import {
+  calculateManuscriptStats,
+  calculateWritingCompletion,
+} from "@/lib/manuscript/stats";
 import {
   calculatePlanningProgress,
   calculateProjectProgress,
@@ -30,10 +35,24 @@ export async function syncProjectProgress(
   if (!loaded) return { planningProgress: 0, projectProgress: 0 };
 
   const accepted = await findAcceptedPositioning(projectId, userId);
+
+  // Writing progress is recomputed from stored chapter rows on every sync,
+  // so it reflects what is actually in the database rather than whatever a
+  // client last claimed. Projects without a manuscript simply score zero.
+  const manuscript = await findManuscript(projectId, userId);
+  let writingCompletion = 0;
+  if (manuscript) {
+    const chapters = await listChapterSummaries(projectId, userId);
+    writingCompletion = calculateWritingCompletion(
+      calculateManuscriptStats(chapters, manuscript.targetWordCount),
+    );
+  }
+
   const ai: AiProgressState = {
     positioningAccepted: accepted !== null,
     titleSelected: Boolean(loaded.project.selectedTitle),
     outlineStatus: loaded.project.outlineStatus,
+    writingCompletion,
   };
 
   const planningProgress = calculatePlanningProgress(loaded.plan, loaded.chapters);
