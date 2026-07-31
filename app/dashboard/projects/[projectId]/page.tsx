@@ -10,6 +10,8 @@ import { findAcceptedPositioning } from "@/lib/db/ai";
 import { findManuscript, listChapterSummaries } from "@/lib/db/manuscript";
 import { calculateManuscriptStats, formatWordCount } from "@/lib/manuscript/stats";
 import { calculateEditingState } from "@/lib/manuscript/editing-progress";
+import { derivePublishingState, findPublishingProfile } from "@/lib/publishing/publishing-service";
+import { calculatePublishingCompletion, nextPublishingAction } from "@/lib/publishing/readiness";
 import { countFindings } from "@/lib/manuscript/findings-service";
 import { listExports } from "@/lib/exports/export-service";
 import {
@@ -80,6 +82,14 @@ export default async function ProjectOverviewPage({
   const findings = manuscript ? await countFindings(manuscript.id, userId) : null;
   const exports = manuscript ? await listExports(projectId, userId, 3) : [];
 
+  const publishingProfile = await findPublishingProfile(projectId, userId);
+  const publishing = publishingProfile
+    ? await derivePublishingState(projectId, userId, { withIssues: false })
+    : null;
+  const publishingPercent = publishing
+    ? Math.round(calculatePublishingCompletion(publishing.state) * 100)
+    : 0;
+
   const aiSteps = [
     {
       href: `/dashboard/projects/${projectId}/ai-positioning`,
@@ -111,6 +121,13 @@ export default async function ProjectOverviewPage({
         manuscriptStats.chapterCount > 0,
       doneLabel: "Complete",
       inProgress: manuscriptStats !== null && manuscriptStats.startedCount > 0,
+    },
+    {
+      href: `/dashboard/projects/${projectId}/publishing`,
+      title: "Publishing Preparation",
+      done: publishing !== null && publishing.publishedVerified,
+      doneLabel: "Published & verified",
+      inProgress: publishingPercent > 0,
     },
     {
       href: `/dashboard/projects/${projectId}/manuscript/review`,
@@ -268,6 +285,41 @@ export default async function ProjectOverviewPage({
               </Button>
               <Button variant="outline" asChild>
                 <Link href={`/dashboard/projects/${projectId}/exports`}>Exports</Link>
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      ) : null}
+
+      {publishingProfile && publishing ? (
+        <Card>
+          <CardHeader>
+            <CardTitle asChild>
+              <h2 className="text-lg">Publishing preparation</h2>
+            </CardTitle>
+            <CardDescription>
+              {publishingProfile.formats.length > 0
+                ? `Preparing: ${publishingProfile.formats.join(", ")}`
+                : "No formats selected yet"}{" "}
+              · status {publishingProfile.publishingStatus.replace(/_/g, " ")}
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-4">
+            <Progress
+              value={publishingPercent}
+              aria-label={`Publishing preparation: ${publishingPercent} percent complete`}
+            />
+            <div className="flex flex-wrap gap-2">
+              <Button asChild>
+                <Link
+                  href={nextPublishingAction(publishing.state, `/dashboard/projects/${projectId}`).href}
+                >
+                  {nextPublishingAction(publishing.state, `/dashboard/projects/${projectId}`).label}
+                  <ArrowRight className="size-4" aria-hidden="true" />
+                </Link>
+              </Button>
+              <Button variant="outline" asChild>
+                <Link href={`/dashboard/projects/${projectId}/publishing`}>Open publishing</Link>
               </Button>
             </div>
           </CardContent>

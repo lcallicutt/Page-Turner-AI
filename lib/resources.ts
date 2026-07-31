@@ -52,9 +52,11 @@ export const resources: ResourceDefinition[] = [
     key: "kdp-publishing-checklist",
     name: "KDP Publishing Checklist",
     description:
-      "Every step to get your finished ebook published on Amazon KDP, in the right order, with nothing missed.",
-    type: "Checklist",
-    state: "coming_soon",
+      "Every step to get your finished ebook published on Amazon KDP, in the right order, with nothing missed — interactive, format-aware, and linked to official sources.",
+    type: "Interactive checklist",
+    state: "available",
+    href: "/dashboard/resources/kdp-checklist",
+    actionLabel: "Open the Checklist",
   },
   {
     key: "email-launch-swipe-file",
