@@ -39,8 +39,9 @@ export const CHAPTER_WRITING_POINTS = 30;
 
 /** Overall points for editing, formatting, and a validated export. */
 export const EDITING_POINTS = 10;
-/** Stages that exist in the journey but are not built yet. */
+/** Overall points for publishing preparation (Phase 6). */
 export const PUBLISHING_POINTS = 5;
+/** The one remaining unbuilt stage. */
 export const LAUNCH_POINTS = 10;
 
 /**
@@ -126,6 +127,13 @@ export interface AiProgressState {
    * matter, formatting, and export rows.
    */
   editingCompletion?: number;
+  /**
+   * How far publishing preparation has come, 0–1. Derived from the
+   * publishing profile, metadata, descriptions, keywords, categories,
+   * pricing, ISBN decisions, checklist, and verification rows —
+   * lib/publishing/readiness.ts documents the weights.
+   */
+  publishingCompletion?: number;
 }
 
 export const EMPTY_AI_PROGRESS: AiProgressState = {
@@ -134,9 +142,10 @@ export const EMPTY_AI_PROGRESS: AiProgressState = {
   outlineStatus: "none",
   writingCompletion: 0,
   editingCompletion: 0,
+  publishingCompletion: 0,
 };
 
-/** Overall points (0–65) contributed by positioning through editing. */
+/** Overall points (0–70) contributed by positioning through publishing. */
 export function calculateAiPoints(ai: AiProgressState): number {
   const positioning = ai.positioningAccepted ? POSITIONING_POINTS : 0;
   const title = ai.titleSelected ? TITLE_POINTS : 0;
@@ -150,12 +159,14 @@ export function calculateAiPoints(ai: AiProgressState): number {
   // otherwise let a bad caller inflate the whole project's progress.
   const completion = Math.min(Math.max(ai.writingCompletion ?? 0, 0), 1);
   const editing = Math.min(Math.max(ai.editingCompletion ?? 0, 0), 1);
+  const publishing = Math.min(Math.max(ai.publishingCompletion ?? 0, 0), 1);
   return (
     positioning +
     title +
     outline +
     completion * CHAPTER_WRITING_POINTS +
-    editing * EDITING_POINTS
+    editing * EDITING_POINTS +
+    publishing * PUBLISHING_POINTS
   );
 }
 
@@ -264,13 +275,12 @@ export function calculatePlanningProgress(plan: PlanInput, chapters: ChaptersInp
 /**
  * Overall project progress, 0–100.
  *
- * Planning contributes at most 20, and the AI stages — positioning, title,
- * outline, chapter writing, and editing — at most 65 more. A manuscript
- * that is written, edited, formatted, and successfully exported therefore
- * reads **85**, with the remaining 15 belonging to publishing preparation
- * and launch. Exporting a file is not publishing a book, and the number
- * says so. Callers without AI state may omit it and get planning-only
- * progress.
+ * Planning contributes at most 20, and the built stages — positioning,
+ * title, outline, chapter writing, editing, and publishing preparation —
+ * at most 70 more. A book that is written, edited, exported, fully
+ * prepared, published, and verified reads **90**, with the last 10
+ * belonging to launch preparation. Callers without AI state may omit it
+ * and get planning-only progress.
  */
 export function calculateProjectProgress(
   plan: PlanInput,
