@@ -32,6 +32,13 @@ export const GENERATION_KINDS = [
   // per-lens kind would let ten concurrent reviews of the same book run.
   "manuscript-review",
   "chapter-digest",
+  // Phase 6: publishing preparation.
+  "book-description-generation",
+  "book-description-revision",
+  "keyword-ideation",
+  "category-directions",
+  "metadata-review",
+  "readiness-summary",
 ] as const;
 
 export type GenerationKind = (typeof GENERATION_KINDS)[number];
@@ -66,6 +73,13 @@ export const GENERATION_WEIGHTS = {
   // quietly wrong.
   "manuscript-review": "review",
   "chapter-digest": "review",
+  // Publishing tools are their own bucket on the usage page.
+  "book-description-generation": "publishing",
+  "book-description-revision": "publishing",
+  "keyword-ideation": "publishing",
+  "category-directions": "publishing",
+  "metadata-review": "publishing",
+  "readiness-summary": "publishing",
   positioning: "planning",
   titles: "planning",
   outline: "planning",

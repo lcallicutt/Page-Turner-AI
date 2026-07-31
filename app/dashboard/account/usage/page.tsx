@@ -46,6 +46,7 @@ export default async function UsagePage() {
     { label: "Sections and chapter parts", count: breakdown.section },
     { label: "Small edits", count: breakdown["small-edit"] },
     { label: "Manuscript reviews", count: breakdown.review },
+    { label: "Publishing tools", count: breakdown.publishing },
     { label: "Planning tools", count: breakdown.planning },
   ].filter((row) => row.count > 0);
 

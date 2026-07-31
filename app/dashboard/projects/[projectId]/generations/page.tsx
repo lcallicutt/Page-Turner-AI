@@ -38,6 +38,13 @@ const KIND_LABELS: Record<string, string> = {
   // Phase 5: manuscript review.
   "manuscript-review": "Manuscript review",
   "chapter-digest": "Chapter digest (for a review)",
+  // Phase 6: publishing preparation.
+  "book-description-generation": "Book description",
+  "book-description-revision": "Description revision",
+  "keyword-ideation": "Keyword ideas",
+  "category-directions": "Category directions",
+  "metadata-review": "Metadata review",
+  "readiness-summary": "Publishing readiness summary",
 };
 
 const STATUS_VARIANTS: Record<string, "default" | "secondary" | "destructive"> = {
