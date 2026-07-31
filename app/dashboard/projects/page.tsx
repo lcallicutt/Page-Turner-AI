@@ -45,7 +45,11 @@ export default async function ProjectsPage({
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
           <h1 className="text-2xl font-bold tracking-tight">My Books</h1>
-          <p className="text-muted-foreground mt-1">All of your ebook projects in one place.</p>
+          <p className="text-muted-foreground mt-1">
+            All of your ebook projects in one place. Each percentage covers the whole journey —
+            planning, writing, editing, and export get you to 85%; publishing and launch are the
+            last 15.
+          </p>
         </div>
         <Button asChild>
           <Link href="/dashboard/projects/new">

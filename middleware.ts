@@ -16,6 +16,7 @@ const isProtectedRoute = createRouteMatcher([
   "/api/projects(.*)",
   "/api/chapters(.*)",
   "/api/sections(.*)",
+  "/api/exports(.*)",
 ]);
 
 /**

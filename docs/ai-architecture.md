@@ -195,3 +195,30 @@ model is not a trusted source.**
 
 Prompt-injection defences are documented in docs/ai-prompts.md; security
 properties in docs/security.md.
+
+## Phase 5: manuscript review
+
+Review goes through the same gateway as every other feature, via
+`POST /api/projects/[id]/ai/review`. Two kinds are added:
+`manuscript-review` and `chapter-digest`, both weighted `review` rather
+than `chapter` — a review reads chapters, it does not write one.
+
+Three things are specific to it:
+
+- **A run may span several gateway calls.** A long book is batched, and
+  each batch is its own generation. Batches run sequentially, so the
+  duplicate-request index (keyed on project + kind + target) never
+  rejects a run against itself.
+- **A failed batch does not discard the rest.** The findings already
+  collected are kept, the run is marked `partial`, and its recorded scope
+  is narrowed to what was genuinely read. Throwing away good findings
+  because a later request timed out would be worse for the author than
+  either alternative.
+- **The persist step is where a review is judged usable.** Findings whose
+  quotation is not in the manuscript are filtered there, before the audit
+  row is finalized, so a run that produced nothing locatable is recorded
+  honestly rather than counted as a clean bill of health.
+
+Nothing a review returns reaches a chapter. The output is rows in
+`manuscript_findings`, which the author acts on in the editor through the
+ordinary save path. See `docs/manuscript-review.md`.

@@ -49,7 +49,16 @@ type ActivityType =
   | "chapter_approved"
   | "chapter_reopened"
   | "writing_profile_updated"
-  | "source_added";
+  | "source_added"
+  | "manuscript_reviewed"
+  | "finding_resolved"
+  | "finding_dismissed"
+  | "global_replacement_applied"
+  | "front_matter_updated"
+  | "back_matter_updated"
+  | "formatting_updated"
+  | "manuscript_exported"
+  | "export_deleted";
 
 /**
  * Record a milestone. Descriptions carry titles and counts only — never

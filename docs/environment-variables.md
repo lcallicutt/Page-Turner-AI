@@ -37,6 +37,18 @@ work as-is:
 | `NEXT_PUBLIC_CLERK_SIGN_IN_FALLBACK_REDIRECT_URL` | `/dashboard` |
 | `NEXT_PUBLIC_CLERK_SIGN_UP_FALLBACK_REDIRECT_URL` | `/dashboard` |
 
+## Export storage (Phase 5)
+
+| Variable                | Required | Purpose                                                                                            |
+| ----------------------- | -------- | -------------------------------------------------------------------------------------------------- |
+| `BLOB_READ_WRITE_TOKEN` | Prod     | Vercel Blob credential. When present, exports are stored as **private** blobs.                     |
+| `EXPORT_STORAGE_DIR`    | Dev      | Directory for generated files when no blob token is set. Defaults to a path under the OS temp dir. |
+
+Neither is ever sent to the browser, and generated files are never served
+from a storage URL — every download is streamed through
+`GET /api/exports/[exportId]/download` after an ownership check. See
+`docs/export-storage.md`.
+
 ## Test-only
 
 | Variable                                           | Purpose                                                                                                                                                      |

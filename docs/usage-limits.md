@@ -85,9 +85,9 @@ one — long enough that a genuinely in-flight generation is never cut short.
 Every request counts as one, whatever its size: a full chapter draft, a
 single section, and a one-sentence grammar fix are each a single slot.
 
-Because eighteen generation kinds is more than an author wants to read,
-`GENERATION_WEIGHTS` in `lib/ai/types.ts` groups them into four buckets —
-`chapter`, `section`, `small-edit`, and `planning` — and
+Because twenty generation kinds is more than an author wants to read,
+`GENERATION_WEIGHTS` in `lib/ai/types.ts` groups them into five buckets —
+`chapter`, `section`, `small-edit`, `review`, and `planning` — and
 `getUsageBreakdown` reports this month's totals per bucket on the usage
 page. The type requires every kind to have a weight, so a new kind cannot
 silently fall out of the breakdown.
@@ -103,3 +103,16 @@ later step fails — they have the text.
 
 The grouping also gives billing somewhere obvious to hang differential
 pricing later without every caller learning a new vocabulary.
+
+## Phase 5: a review can cost several requests
+
+A manuscript review is batched when the book does not fit in one provider
+request, and each batch is its own generation. A cross-chapter pass may
+also digest every chapter first. So a single "review my book" can spend
+several slots, and the UI says so before it runs and reports the pass
+count afterwards.
+
+Review and digest generations are weighted `review`, not `chapter`. A
+review reads chapters; it does not write one, and an author looking at
+"Full chapters: 14" when they had drafted four would reasonably conclude
+the accounting was broken.

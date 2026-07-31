@@ -27,6 +27,18 @@ const STATUS_BY_CODE: Partial<Record<AiError["code"], number>> = {
   configuration: 503,
 };
 
+/**
+ * A safe failure response, for handlers whose outcomes are richer than
+ * "generated or threw" — a review that found nothing written, say. Keeps
+ * every AI route answering in one shape rather than inventing its own.
+ */
+export function generationFailure(
+  message: string,
+  status: number,
+): NextResponse<GenerationHandlerResult> {
+  return NextResponse.json({ ok: false as const, error: message }, { status });
+}
+
 export async function handleGeneration(
   rawProjectId: string,
   run: (projectId: string, userId: string) => Promise<unknown>,

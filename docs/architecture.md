@@ -148,14 +148,26 @@ client cannot report its own progress. See `docs/progress-model.md`.
 - **Book workflow:** Phase 2 delivered the planning pipeline
   (`book-vision` → `reader-avatar` → `positioning` → `writing-plan` →
   `chapter-plan` → `plan-summary`); Phase 3 added positioning, titles, and
-  outline versioning; Phase 4 added the chapter writing studio. The
-  journey's remaining stages — editing, publishing preparation, launch —
-  are already weighted in `lib/planning/progress.ts`, so adding one means
-  computing its completion rather than renegotiating the whole scale.
-- **Export (DOCX, PDF, KDP):** not built. Chapter content is stored as a
-  small, strictly-validated HTML subset (`lib/manuscript/rich-text.ts`)
-  precisely so an exporter can walk it without parsing arbitrary markup.
+  outline versioning; Phase 4 added the chapter writing studio; Phase 5
+  added editing, formatting, and export. The journey's remaining stages —
+  publishing preparation and launch — are already weighted in
+  `lib/planning/progress.ts`, so adding one means computing its
+  completion rather than renegotiating the whole scale.
+- **Export (DOCX, PDF):** delivered in Phase 5. Chapter content is stored
+  as a small, strictly-validated HTML subset
+  (`lib/manuscript/rich-text.ts`) precisely so an exporter can walk it
+  without parsing arbitrary markup; `lib/manuscript/assemble-manuscript.ts`
+  turns it into one format-neutral document that the preview and both
+  renderers read. Files live in blob storage, never in PostgreSQL, and
+  are streamed only through an ownership-checked route. Direct KDP
+  submission is **not** built and nothing claims a retailer will accept a
+  file. See `docs/exports.md`, `docs/export-storage.md`.
 - **Manuscript:** Phase 4 delivered chapter writing — the workspace,
   rich-text editing with autosave, full-chapter and section generation,
   AI editing on a selection, append-only chapter versions, and chapter
   approval. See `docs/phase-4-chapter-studio.md`.
+- **Editing and review:** Phase 5 delivered deterministic checks, batched
+  AI review that never overstates its coverage, a findings workflow,
+  manuscript-wide find and replace, front and back matter, format
+  profiles, a preview that renders data rather than markup, and validated
+  DOCX and PDF export. See `docs/phase-5-edit-format-export.md`.
