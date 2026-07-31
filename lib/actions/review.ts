@@ -10,6 +10,7 @@ import { findOwnedProject } from "@/lib/db/projects";
 import { assembleManuscript } from "@/lib/manuscript/assemble-manuscript";
 import { runDeterministicChecks } from "@/lib/manuscript/deterministic-checks";
 import {
+  applyFindingSuggestion,
   replaceDeterministicFindings,
   setFindingStatus,
   startReviewRun,
@@ -27,6 +28,7 @@ import { syncProjectProgress } from "@/lib/db/progress";
 import { findPreset } from "@/lib/exports/format-presets";
 import {
   addMatterSchema,
+  applyFindingSchema,
   applyPresetSchema,
   applyReplacementSchema,
   deleteMatterSchema,
@@ -204,6 +206,66 @@ export async function updateFindingAction(input: unknown): Promise<ActionResult>
 // Front and back matter
 // ---------------------------------------------------------------------------
 
+/**
+ * Apply a finding's suggestion to its chapter.
+ *
+ * The service does the careful part — verifying the quoted passage is
+ * still there verbatim, snapshotting, sanitizing, and returning an
+ * approved chapter to draft. This wrapper adds what every action adds:
+ * the session-derived user, validation, the activity entry, a progress
+ * sync, and safe errors.
+ */
+export async function applyFindingAction(
+  input: unknown,
+): Promise<ActionResult<{ chapterId: string }>> {
+  const userId = await getCurrentUserId();
+  if (!userId) return failure("You need to be signed in to do that.");
+
+  const parsed = applyFindingSchema.safeParse(input);
+  if (!parsed.success) return fromZodError(parsed.error);
+
+  try {
+    const outcome = await applyFindingSuggestion(
+      parsed.data.findingId,
+      userId,
+      parsed.data.replacement,
+    );
+
+    switch (outcome.kind) {
+      case "not-found":
+        return failure(NOT_FOUND_ERROR);
+      case "not-applicable":
+        return failure("This note has no passage to replace. Open the chapter to act on it.");
+      case "text-changed":
+        return failure(
+          "That passage has changed since the review, so nothing was applied. Open the chapter to make the change by hand.",
+        );
+      case "conflict":
+        return failure("The chapter was saved elsewhere just now. Reload and try again.");
+    }
+
+    await recordManuscriptActivity(
+      outcome.projectId,
+      userId,
+      "finding_resolved",
+      outcome.edited
+        ? "Applied an edited suggestion to a chapter"
+        : "Applied a suggested change to a chapter",
+    );
+    await syncProjectProgress(outcome.projectId, userId);
+
+    revalidatePath(`/dashboard/projects/${outcome.projectId}/manuscript/findings`);
+    revalidatePath(
+      `/dashboard/projects/${outcome.projectId}/manuscript/chapters/${outcome.chapterId}`,
+    );
+
+    return success({ chapterId: outcome.chapterId });
+  } catch (error) {
+    logSafely("review.apply-finding", error);
+    return failure(GENERIC_ERROR);
+  }
+}
+
 export async function addMatterAction(input: unknown): Promise<ActionResult<{ id: string }>> {
   const userId = await getCurrentUserId();
   if (!userId) return failure("You need to be signed in to do that.");
@@ -327,6 +389,7 @@ export async function saveStyleSheetAction(input: unknown): Promise<ActionResult
       prohibitedTerms: rest.prohibitedTerms ?? null,
       capitalizationRules: rest.capitalizationRules ?? null,
       hyphenationRules: rest.hyphenationRules ?? null,
+      acronymRules: rest.acronymRules ?? null,
       numberStyle: rest.numberStyle,
       pointOfView: rest.pointOfView,
       contractionPreference: rest.contractionPreference,
@@ -368,12 +431,20 @@ export async function previewReplacementAction(input: unknown) {
     const project = await findOwnedProject(parsed.data.projectId, userId);
     if (!project) return failure(NOT_FOUND_ERROR);
 
-    const preview = await previewReplacement(parsed.data.projectId, userId, {
-      search: parsed.data.search,
-      replacement: parsed.data.replacement,
-      caseSensitive: parsed.data.caseSensitive,
-      wholeWord: parsed.data.wholeWord,
-    });
+    const preview = await previewReplacement(
+      parsed.data.projectId,
+      userId,
+      {
+        search: parsed.data.search,
+        replacement: parsed.data.replacement,
+        caseSensitive: parsed.data.caseSensitive,
+        wholeWord: parsed.data.wholeWord,
+      },
+      {
+        includeFrontMatter: parsed.data.includeFrontMatter ?? false,
+        includeBackMatter: parsed.data.includeBackMatter ?? false,
+      },
+    );
     return success(preview);
   } catch (error) {
     logSafely("review.preview-replacement", error);
@@ -383,7 +454,9 @@ export async function previewReplacementAction(input: unknown) {
 
 export async function applyReplacementAction(
   input: unknown,
-): Promise<ActionResult<{ chaptersChanged: number; occurrencesReplaced: number }>> {
+): Promise<
+  ActionResult<{ chaptersChanged: number; occurrencesReplaced: number; matterChanged: number }>
+> {
   const userId = await getCurrentUserId();
   if (!userId) return failure("You need to be signed in to do that.");
 
@@ -404,9 +477,15 @@ export async function applyReplacementAction(
         wholeWord: parsed.data.wholeWord,
       },
       parsed.data.chapterIds,
+      {
+        front: parsed.data.frontMatterItemIds,
+        back: parsed.data.backMatterItemIds,
+      },
     );
 
-    if (outcome.kind === "no-chapters") return failure("Choose at least one chapter.");
+    if (outcome.kind === "no-chapters") {
+      return failure("Choose at least one chapter or page.");
+    }
 
     await recordManuscriptActivity(
       parsed.data.projectId,
@@ -423,6 +502,7 @@ export async function applyReplacementAction(
     return success({
       chaptersChanged: outcome.chaptersChanged,
       occurrencesReplaced: outcome.occurrencesReplaced,
+      matterChanged: outcome.matterChanged,
     });
   } catch (error) {
     logSafely("review.apply-replacement", error);

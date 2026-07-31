@@ -9,6 +9,7 @@ import { findOwnedProject } from "@/lib/db/projects";
 import { findManuscript, listChapterSummaries } from "@/lib/db/manuscript";
 import { countFindings, listFindings } from "@/lib/manuscript/findings-service";
 import type { FindingStatus } from "@/lib/manuscript/findings-service";
+import { ApplySuggestion } from "@/components/review/apply-suggestion";
 import { FindingActions } from "@/components/review/finding-actions";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -43,9 +44,11 @@ function parseView(value: string | undefined): ViewKey {
 /**
  * The findings workspace.
  *
- * Nothing on this page changes a manuscript. Findings are advice; the
- * buttons record what the author decided about each one, and the actual
- * edit happens in the chapter editor with its version check intact.
+ * Findings are advice. The one path from here into the manuscript is the
+ * explicit "apply this suggestion" button, which replaces exactly the
+ * quoted passage after the server verifies it is still there verbatim —
+ * with a version snapshot first. Every other button only records what the
+ * author decided.
  */
 export default async function FindingsPage({
   params,
@@ -259,6 +262,16 @@ export default async function FindingsPage({
                         The model&apos;s own confidence: {finding.confidence}%. It can be wrong;
                         you know the book.
                       </p>
+                    ) : null}
+
+                    {finding.status === "open" &&
+                    finding.originalText &&
+                    finding.suggestedText &&
+                    finding.chapterId ? (
+                      <ApplySuggestion
+                        findingId={finding.id}
+                        suggestedText={finding.suggestedText}
+                      />
                     ) : null}
 
                     <FindingActions

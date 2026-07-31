@@ -32,9 +32,18 @@ interface ChapterMatches {
   isApproved: boolean;
 }
 
+interface MatterMatches {
+  itemId: string;
+  matter: "front" | "back";
+  title: string;
+  count: number;
+  samples: OccurrenceContext[];
+}
+
 interface ReplacementPreview {
   totalOccurrences: number;
   chapters: ChapterMatches[];
+  matter: MatterMatches[];
   problem: string | null;
 }
 
@@ -55,9 +64,12 @@ export function FindReplacePanel({ projectId }: { projectId: string }) {
   const [replacement, setReplacement] = React.useState("");
   const [caseSensitive, setCaseSensitive] = React.useState(false);
   const [wholeWord, setWholeWord] = React.useState(true);
+  const [includeFrontMatter, setIncludeFrontMatter] = React.useState(false);
+  const [includeBackMatter, setIncludeBackMatter] = React.useState(false);
 
   const [preview, setPreview] = React.useState<ReplacementPreview | null>(null);
   const [selected, setSelected] = React.useState<Set<string>>(new Set());
+  const [selectedMatter, setSelectedMatter] = React.useState<Set<string>>(new Set());
   const [busy, setBusy] = React.useState<"preview" | "apply" | null>(null);
   const [error, setError] = React.useState<string | null>(null);
   const [done, setDone] = React.useState<string | null>(null);
@@ -68,6 +80,7 @@ export function FindReplacePanel({ projectId }: { projectId: string }) {
   const invalidate = () => {
     setPreview(null);
     setSelected(new Set());
+    setSelectedMatter(new Set());
     setDone(null);
   };
 
@@ -81,6 +94,8 @@ export function FindReplacePanel({ projectId }: { projectId: string }) {
       replacement,
       caseSensitive,
       wholeWord,
+      includeFrontMatter,
+      includeBackMatter,
     });
     setBusy(null);
     if (!result.ok) {
@@ -90,6 +105,7 @@ export function FindReplacePanel({ projectId }: { projectId: string }) {
     const data = result.data as ReplacementPreview;
     setPreview(data);
     setSelected(new Set(data.chapters.map((chapter) => chapter.chapterId)));
+    setSelectedMatter(new Set(data.matter.map((item) => item.itemId)));
   };
 
   const apply = async () => {
@@ -97,9 +113,19 @@ export function FindReplacePanel({ projectId }: { projectId: string }) {
     const chapterIds = preview.chapters
       .filter((chapter) => selected.has(chapter.chapterId))
       .map((chapter) => chapter.chapterId);
-    const confirmedOccurrences = preview.chapters
-      .filter((chapter) => selected.has(chapter.chapterId))
-      .reduce((total, chapter) => total + chapter.count, 0);
+    const frontMatterItemIds = preview.matter
+      .filter((item) => item.matter === "front" && selectedMatter.has(item.itemId))
+      .map((item) => item.itemId);
+    const backMatterItemIds = preview.matter
+      .filter((item) => item.matter === "back" && selectedMatter.has(item.itemId))
+      .map((item) => item.itemId);
+    const confirmedOccurrences =
+      preview.chapters
+        .filter((chapter) => selected.has(chapter.chapterId))
+        .reduce((total, chapter) => total + chapter.count, 0) +
+      preview.matter
+        .filter((item) => selectedMatter.has(item.itemId))
+        .reduce((total, item) => total + item.count, 0);
 
     setBusy("apply");
     setError(null);
@@ -110,6 +136,8 @@ export function FindReplacePanel({ projectId }: { projectId: string }) {
       caseSensitive,
       wholeWord,
       chapterIds,
+      frontMatterItemIds,
+      backMatterItemIds,
       confirmedOccurrences,
     });
     setBusy(null);
@@ -119,8 +147,9 @@ export function FindReplacePanel({ projectId }: { projectId: string }) {
     }
     setPreview(null);
     setSelected(new Set());
+    setSelectedMatter(new Set());
     setDone(
-      `Replaced ${result.data.occurrencesReplaced} occurrence${result.data.occurrencesReplaced === 1 ? "" : "s"} across ${result.data.chaptersChanged} chapter${result.data.chaptersChanged === 1 ? "" : "s"}.`,
+      `Replaced ${result.data.occurrencesReplaced} occurrence${result.data.occurrencesReplaced === 1 ? "" : "s"} across ${result.data.chaptersChanged} chapter${result.data.chaptersChanged === 1 ? "" : "s"}${result.data.matterChanged > 0 ? ` and ${result.data.matterChanged} matter page${result.data.matterChanged === 1 ? "" : "s"}` : ""}.`,
     );
     router.refresh();
   };
@@ -128,7 +157,10 @@ export function FindReplacePanel({ projectId }: { projectId: string }) {
   const selectedCount = preview
     ? preview.chapters
         .filter((chapter) => selected.has(chapter.chapterId))
-        .reduce((total, chapter) => total + chapter.count, 0)
+        .reduce((total, chapter) => total + chapter.count, 0) +
+      preview.matter
+        .filter((item) => selectedMatter.has(item.itemId))
+        .reduce((total, item) => total + item.count, 0)
     : 0;
   const touchesApproved = preview
     ? preview.chapters.some((c) => selected.has(c.chapterId) && c.isApproved)
@@ -194,6 +226,28 @@ export function FindReplacePanel({ projectId }: { projectId: string }) {
                 }}
               />
               Whole words only
+            </label>
+            <label className="flex items-center gap-2">
+              <input
+                type="checkbox"
+                checked={includeFrontMatter}
+                onChange={(event) => {
+                  setIncludeFrontMatter(event.target.checked);
+                  invalidate();
+                }}
+              />
+              Include front matter
+            </label>
+            <label className="flex items-center gap-2">
+              <input
+                type="checkbox"
+                checked={includeBackMatter}
+                onChange={(event) => {
+                  setIncludeBackMatter(event.target.checked);
+                  invalidate();
+                }}
+              />
+              Include back matter
             </label>
           </div>
 
@@ -292,6 +346,57 @@ export function FindReplacePanel({ projectId }: { projectId: string }) {
                 ))}
               </ul>
             )}
+
+            {preview.matter.length > 0 ? (
+              <div className="space-y-3">
+                <p className="text-sm font-medium">Matter pages</p>
+                <ul className="space-y-3">
+                  {preview.matter.map((item) => (
+                    <li key={item.itemId} className="rounded-lg border p-3">
+                      <label className="flex items-start gap-3">
+                        <input
+                          type="checkbox"
+                          className="mt-1"
+                          checked={selectedMatter.has(item.itemId)}
+                          onChange={(event) => {
+                            const next = new Set(selectedMatter);
+                            if (event.target.checked) next.add(item.itemId);
+                            else next.delete(item.itemId);
+                            setSelectedMatter(next);
+                          }}
+                        />
+                        <span className="min-w-0 flex-1">
+                          <span className="flex flex-wrap items-center gap-2">
+                            <span className="font-medium">{item.title}</span>
+                            <Badge variant="secondary">{item.count}</Badge>
+                            <Badge variant="outline">
+                              {item.matter === "front" ? "Front matter" : "Back matter"}
+                            </Badge>
+                          </span>
+                          <span className="mt-2 block space-y-1">
+                            {item.samples.map((sample, index) => (
+                              <span
+                                key={index}
+                                className="text-muted-foreground block font-serif text-sm"
+                              >
+                                …{sample.before}
+                                <mark className="bg-amber-200 dark:bg-amber-900">
+                                  {sample.match}
+                                </mark>
+                                {sample.after}…
+                              </span>
+                            ))}
+                          </span>
+                        </span>
+                      </label>
+                    </li>
+                  ))}
+                </ul>
+                <p className="text-muted-foreground text-xs">
+                  Matter pages have no version history — this preview is your confirmation.
+                </p>
+              </div>
+            ) : null}
 
             {touchesApproved ? (
               <p className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm dark:border-amber-900 dark:bg-amber-950/40">

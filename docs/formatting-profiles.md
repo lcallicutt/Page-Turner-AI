@@ -71,6 +71,17 @@ Only the first few sections are rendered, with a note saying how many
 there are. Rendering an entire book into the DOM to look at chapter one
 is a page that never loads.
 
+## Running headers are real
+
+"Include running headers" is wired into both renderers, not merely
+stored. The PDF writes the header in the same buffered pass as page
+numbers; the DOCX uses a section header with Word's own first-page
+distinction, so the title page stays clean in both. The text is the
+profile's `headerStyle`, falling back to the book title — which is what a
+reader expects a running header to say. A footer text field is
+deliberately not offered: page numbers own the footer, and two things
+fighting over it is how headers end up overprinting folios.
+
 ## Marking progress
 
 Saving a profile or applying a preset sets `formattingStatus` to

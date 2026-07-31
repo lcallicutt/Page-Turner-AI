@@ -8,6 +8,7 @@ import { findAcceptedPositioning } from "@/lib/db/ai";
 import {
   buildCoverBrief,
   coverBriefToText,
+  COVER_ASSEMBLY_STEPS,
   COVER_HONESTY_RULES,
   COVER_PRINCIPLES,
 } from "@/lib/cover-brief";
@@ -180,6 +181,23 @@ export default async function CoverBriefPage({
                 <li key={index}>• {line}</li>
               ))}
             </ul>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Putting it together in Canva</CardTitle>
+            <CardDescription>
+              Generic steps that work in Canva or any design tool. No template files are bundled
+              — these are instructions, not assets.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <ol className="list-decimal space-y-2 pl-5 text-sm">
+              {COVER_ASSEMBLY_STEPS.map((step, index) => (
+                <li key={index}>{step}</li>
+              ))}
+            </ol>
           </CardContent>
         </Card>
 

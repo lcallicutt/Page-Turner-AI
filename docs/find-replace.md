@@ -64,6 +64,17 @@ An approval describes text that no longer exists. A changed chapter
 returns to `drafted` and must be re-approved, and the UI warns before the
 author confirms.
 
+## Matter pages are opt-in
+
+Front and back matter are searched only when the author ticks the scope
+boxes — replacing a term across the book should not silently rewrite the
+copyright page. Matter matches are listed and confirmed by id exactly
+like chapters.
+
+Matter pages have **no version history**, and the UI says so: the preview
+is the confirmation. Disabled pages are not in the book, so they are not
+in the search.
+
 ## Case preservation
 
 `preserveCase` matches the replacement to the original's shape for

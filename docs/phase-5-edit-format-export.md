@@ -87,8 +87,10 @@ their own book.
 
 Findings are advice. There is no field in the review schema that could
 carry a rewritten chapter, and `suggested_text` is bounded to a passage.
-Accepting a suggestion means the author edits the chapter themselves,
-through the ordinary save path with its version check intact.
+The one path from a finding into the manuscript is the explicit "apply
+this suggestion" button, which replaces exactly the quoted passage after
+the server verifies it is still there verbatim — snapshot first, and an
+approved chapter returns to draft. See `docs/findings.md`.
 
 Find and replace is the one manuscript-wide write, and it is
 preview-then-confirm: the author is shown the exact chapters and

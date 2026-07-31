@@ -1,9 +1,31 @@
 # Findings
 
-A finding is a **note, not an edit**. Nothing in
-`lib/manuscript/findings-service.ts` writes to a chapter. Accepting a
-suggestion happens through the ordinary chapter save, with its version
-check intact, in the chapter editor.
+A finding is a **note, not an edit** — with one explicit exception. The
+"apply this suggestion" button on the findings page calls
+`applyFindingSuggestion`, the single path by which review output reaches
+a chapter, and it only runs because the author pressed it. Everything
+else in `lib/manuscript/findings-service.ts` records decisions.
+
+## Applying a suggestion
+
+The order is the safety:
+
+1. Finding and chapter both resolved with the owner's id.
+2. The quoted passage must still be in the chapter **verbatim**. If the
+   author edited it since the review — or the quotation spans an emphasis
+   boundary — nothing changes and they are told the text has moved.
+   Applying a suggestion to text that changed rewrites the wrong
+   sentence.
+3. The write goes through `writeChapterContent` with the version that was
+   read: snapshot first, re-sanitize, recount words, and an approved
+   chapter returns to draft.
+4. Only then is the finding marked `accepted` — or `edited`, when the
+   author changed the suggestion before applying it.
+
+The replacement text is entity-escaped before insertion and re-sanitized
+by the write path, so text handed over as text can never become markup.
+The author can also edit the suggestion inline before applying, which is
+what makes "almost right" one keystroke from applied.
 
 ## The lifecycle
 

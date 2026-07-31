@@ -1,6 +1,7 @@
 import "server-only";
 import { and, eq } from "drizzle-orm";
 import { getDb } from "@/lib/db";
+import { backMatterItems, frontMatterItems, manuscripts } from "@/db/schema";
 import { manuscriptChapters } from "@/db/schema";
 import { writeChapterContent } from "./service";
 import { richTextToPlainText } from "./rich-text";
@@ -39,6 +40,12 @@ export interface ReplacementOptions {
   wholeWord: boolean;
 }
 
+/** Which parts of the book beyond the chapters a search covers. */
+export interface ReplacementScope {
+  includeFrontMatter?: boolean;
+  includeBackMatter?: boolean;
+}
+
 export interface OccurrenceContext {
   /** Text immediately before the match. */
   before: string;
@@ -56,9 +63,19 @@ export interface ChapterMatches {
   isApproved: boolean;
 }
 
+export interface MatterMatches {
+  itemId: string;
+  matter: "front" | "back";
+  title: string;
+  count: number;
+  samples: OccurrenceContext[];
+}
+
 export interface ReplacementPreview {
   totalOccurrences: number;
   chapters: ChapterMatches[];
+  /** Matter pages with matches — only populated when the scope asked. */
+  matter: MatterMatches[];
   /** Set when the search term is unusable. */
   problem: string | null;
 }
@@ -92,16 +109,23 @@ export async function previewReplacement(
   projectId: string,
   userId: string,
   options: ReplacementOptions,
+  scope: ReplacementScope = {},
 ): Promise<ReplacementPreview> {
   if (options.search.trim().length < MIN_SEARCH_LENGTH) {
     return {
       totalOccurrences: 0,
       chapters: [],
+      matter: [],
       problem: `Search for at least ${MIN_SEARCH_LENGTH} characters.`,
     };
   }
   if (options.search === options.replacement) {
-    return { totalOccurrences: 0, chapters: [], problem: "The replacement is identical." };
+    return {
+      totalOccurrences: 0,
+      chapters: [],
+      matter: [],
+      problem: "The replacement is identical.",
+    };
   }
 
   const db = getDb();
@@ -150,7 +174,96 @@ export async function previewReplacement(
     });
   }
 
-  return { totalOccurrences: total, chapters: results, problem: null };
+  // Matter pages are searched only when asked. They are outside the
+  // chapter flow, and an author replacing a term in the book usually does
+  // not mean to rewrite their copyright page along the way.
+  const matter: MatterMatches[] = [];
+  if (scope.includeFrontMatter || scope.includeBackMatter) {
+    const [manuscript] = await db
+      .select({ id: manuscripts.id })
+      .from(manuscripts)
+      .where(and(eq(manuscripts.projectId, projectId), eq(manuscripts.userId, userId)))
+      .limit(1);
+    if (manuscript) {
+      if (scope.includeFrontMatter) {
+        const items = await db
+          .select()
+          .from(frontMatterItems)
+          .where(
+            and(
+              eq(frontMatterItems.manuscriptId, manuscript.id),
+              eq(frontMatterItems.userId, userId),
+              eq(frontMatterItems.isEnabled, true),
+            ),
+          );
+        for (const item of items) {
+          const found = countMatches(item.content, options);
+          if (found.count === 0) continue;
+          total += found.count;
+          matter.push({
+            itemId: item.id,
+            matter: "front",
+            title: item.title,
+            count: found.count,
+            samples: found.samples,
+          });
+        }
+      }
+      if (scope.includeBackMatter) {
+        const items = await db
+          .select()
+          .from(backMatterItems)
+          .where(
+            and(
+              eq(backMatterItems.manuscriptId, manuscript.id),
+              eq(backMatterItems.userId, userId),
+              eq(backMatterItems.isEnabled, true),
+            ),
+          );
+        for (const item of items) {
+          const found = countMatches(item.content, options);
+          if (found.count === 0) continue;
+          total += found.count;
+          matter.push({
+            itemId: item.id,
+            matter: "back",
+            title: item.title,
+            count: found.count,
+            samples: found.samples,
+          });
+        }
+      }
+    }
+  }
+
+  return { totalOccurrences: total, chapters: results, matter, problem: null };
+}
+
+/** Count matches and gather context samples in one piece of rich text. */
+function countMatches(
+  html: string,
+  options: ReplacementOptions,
+): { count: number; samples: OccurrenceContext[] } {
+  const plain = richTextToPlainText(html);
+  const matcher = buildMatcher(options);
+  const samples: OccurrenceContext[] = [];
+  let count = 0;
+  let match: RegExpExecArray | null;
+  while ((match = matcher.exec(plain)) !== null) {
+    count += 1;
+    if (samples.length < MAX_SAMPLES_PER_CHAPTER) {
+      samples.push({
+        before: plain.slice(Math.max(0, match.index - CONTEXT_CHARS), match.index),
+        match: match[0],
+        after: plain.slice(
+          match.index + match[0].length,
+          match.index + match[0].length + CONTEXT_CHARS,
+        ),
+      });
+    }
+    if (match.index === matcher.lastIndex) matcher.lastIndex += 1;
+  }
+  return { count, samples };
 }
 
 export type ApplyOutcome =
@@ -159,8 +272,15 @@ export type ApplyOutcome =
       kind: "changed";
       chaptersChanged: number;
       occurrencesReplaced: number;
+      matterChanged: number;
       skipped: string[];
     };
+
+/** Matter items the author confirmed, by id. */
+export interface MatterTargets {
+  front?: string[];
+  back?: string[];
+}
 
 /**
  * Apply a replacement to the chapters the author confirmed.
@@ -183,8 +303,10 @@ export async function applyReplacement(
   userId: string,
   options: ReplacementOptions,
   chapterIds: string[],
+  matterTargets: MatterTargets = {},
 ): Promise<ApplyOutcome> {
-  if (chapterIds.length === 0) return { kind: "no-chapters" };
+  const matterCount = (matterTargets.front?.length ?? 0) + (matterTargets.back?.length ?? 0);
+  if (chapterIds.length === 0 && matterCount === 0) return { kind: "no-chapters" };
 
   const db = getDb();
   const chapters = await db
@@ -226,7 +348,77 @@ export async function applyReplacement(
     }
   }
 
-  return { kind: "changed", chaptersChanged, occurrencesReplaced, skipped };
+  // Matter pages have no version history, so the preview *is* the
+  // confirmation. Only ids the author ticked are touched, each verified
+  // to belong to this manuscript's owner in the WHERE clause.
+  let matterChanged = 0;
+  for (const [table, ids] of [
+    [frontMatterItems, matterTargets.front ?? []],
+    [backMatterItems, matterTargets.back ?? []],
+  ] as const) {
+    for (const itemId of ids) {
+      const [item] = await db
+        .select()
+        .from(table)
+        .where(and(eq(table.id, itemId), eq(table.userId, userId)))
+        .limit(1);
+      if (!item) continue;
+      const { content, replaced } = replaceInRichText(item.content, options);
+      if (replaced === 0) continue;
+      await db
+        .update(table)
+        .set({ content, updatedAt: new Date() })
+        .where(and(eq(table.id, itemId), eq(table.userId, userId)));
+      matterChanged += 1;
+      occurrencesReplaced += replaced;
+    }
+  }
+
+  return { kind: "changed", chaptersChanged, occurrencesReplaced, matterChanged, skipped };
+}
+
+/**
+ * Replace exactly one verbatim occurrence of a plain passage inside rich
+ * text — how an accepted finding's suggestion reaches the chapter.
+ *
+ * Strict on purpose: the passage must appear character-for-character
+ * inside a single text run. If the author edited it since the review, or
+ * the quotation spans an emphasis boundary, nothing is changed and the
+ * caller reports that the text has moved — because applying a suggestion
+ * to text that changed is how the wrong sentence gets rewritten.
+ *
+ * The replacement is entity-escaped before insertion. The chapter write
+ * path re-sanitizes regardless, but text handed to us as text must never
+ * be interpretable as markup even transiently.
+ */
+export function replaceExactOnce(
+  html: string,
+  search: string,
+  replacement: string,
+): { content: string; found: boolean } {
+  if (!html || !search) return { content: html, found: false };
+
+  const escaped = replacement
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+
+  const parts = html.split(/(<[^>]*>)/g);
+  let found = false;
+  const content = parts
+    .map((part) => {
+      if (found || (part.startsWith("<") && part.endsWith(">"))) return part;
+      // Text between tags is entity-encoded; the quoted passage came from
+      // the decoded plain text, so encode it the same way before matching.
+      const needle = search.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+      const index = part.indexOf(needle);
+      if (index === -1) return part;
+      found = true;
+      return part.slice(0, index) + escaped + part.slice(index + needle.length);
+    })
+    .join("");
+
+  return { content, found };
 }
 
 /**

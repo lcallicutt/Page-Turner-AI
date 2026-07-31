@@ -59,6 +59,16 @@ export const updateFindingSchema = z.object({
   status: z.enum(["open", "accepted", "edited", "resolved", "dismissed"]),
 });
 
+/**
+ * Applying a finding's suggestion to the chapter. The replacement is the
+ * text the author confirmed — possibly edited from the suggestion — and
+ * is bounded to the same order of size a suggestion may be.
+ */
+export const applyFindingSchema = z.object({
+  findingId: findingIdSchema,
+  replacement: z.string().min(1, "The replacement cannot be empty.").max(2400),
+});
+
 // ---------------------------------------------------------------------------
 // Front and back matter
 // ---------------------------------------------------------------------------
@@ -106,6 +116,12 @@ const capitalizationRuleSchema = z.object({
   correct: z.string().trim().min(1).max(REVIEW_LIMITS.ruleTerm),
 });
 
+const acronymRuleSchema = z.object({
+  acronym: z.string().trim().min(1).max(REVIEW_LIMITS.ruleTerm),
+  expansion: z.string().trim().min(1).max(200),
+  expand_on_first_use: z.boolean(),
+});
+
 export const styleSheetSchema = z.object({
   projectId: projectIdSchema,
   preferredTerms: z.array(termRuleSchema).max(REVIEW_LIMITS.rulesPerList).optional(),
@@ -121,6 +137,7 @@ export const styleSheetSchema = z.object({
     .array(capitalizationRuleSchema)
     .max(REVIEW_LIMITS.rulesPerList)
     .optional(),
+  acronymRules: z.array(acronymRuleSchema).max(REVIEW_LIMITS.rulesPerList).optional(),
   numberStyle: z.enum(["spell-out-under-ten", "numerals", "mixed"]),
   pointOfView: z.enum(["first", "second", "third"]),
   contractionPreference: z.enum(["use", "avoid", "no-preference"]),
@@ -141,6 +158,8 @@ export const replacementOptionsSchema = z.object({
 
 export const previewReplacementSchema = replacementOptionsSchema.extend({
   projectId: projectIdSchema,
+  includeFrontMatter: z.boolean().optional(),
+  includeBackMatter: z.boolean().optional(),
 });
 
 /**
@@ -151,12 +170,21 @@ export const previewReplacementSchema = replacementOptionsSchema.extend({
  * re-derives. That is what stops a chapter which gained a match between
  * preview and apply from being changed without anyone seeing it.
  */
-export const applyReplacementSchema = replacementOptionsSchema.extend({
-  projectId: projectIdSchema,
-  chapterIds: z.array(chapterIdSchema).min(1, "Choose at least one chapter.").max(200),
-  /** Proves the author saw a preview rather than posting blind. */
-  confirmedOccurrences: z.number().int().min(1),
-});
+export const applyReplacementSchema = replacementOptionsSchema
+  .extend({
+    projectId: projectIdSchema,
+    chapterIds: z.array(chapterIdSchema).max(200).default([]),
+    frontMatterItemIds: z.array(itemIdSchema).max(50).default([]),
+    backMatterItemIds: z.array(itemIdSchema).max(50).default([]),
+    /** Proves the author saw a preview rather than posting blind. */
+    confirmedOccurrences: z.number().int().min(1),
+  })
+  .refine(
+    (data) =>
+      data.chapterIds.length + data.frontMatterItemIds.length + data.backMatterItemIds.length >
+      0,
+    { message: "Choose at least one chapter or page." },
+  );
 
 // ---------------------------------------------------------------------------
 // Format profiles
@@ -194,6 +222,8 @@ export const formatProfileSchema = z.object({
   chapterTitleAlignment: z.enum(["left", "center", "right"]),
   pageNumberPosition: z.enum(["none", "bottom-center", "bottom-outside", "top-outside"]),
   pageNumberStart: z.number().int().min(1).max(9999),
+  /** Running-header text; null falls back to the book title. */
+  headerStyle: z.string().trim().max(120).nullable().optional(),
   widowOrphanControl: z.boolean(),
   includeRunningHeaders: z.boolean(),
   includeTableOfContents: z.boolean(),

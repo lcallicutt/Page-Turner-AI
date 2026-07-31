@@ -22,6 +22,7 @@ export interface StyleSheetView {
   prohibitedTerms: string[];
   capitalizationRules: { term: string; correct: string }[];
   hyphenationRules: { term: string; correct: string }[];
+  acronymRules: { acronym: string; expansion: string; expand_on_first_use: boolean }[];
   numberStyle: string;
   pointOfView: string;
   contractionPreference: string;
@@ -76,6 +77,9 @@ export function StyleSheetForm({
       ),
       hyphenationRules: state.hyphenationRules.filter(
         (rule) => rule.term.trim() && rule.correct.trim(),
+      ),
+      acronymRules: state.acronymRules.filter(
+        (rule) => rule.acronym.trim() && rule.expansion.trim(),
       ),
       numberStyle: state.numberStyle,
       pointOfView: state.pointOfView,
@@ -201,6 +205,91 @@ export function StyleSheetForm({
             )
           }
         />
+
+        <fieldset className="space-y-2">
+          <legend className="text-sm font-medium">Acronyms</legend>
+          <p className="text-muted-foreground text-xs">
+            What each one stands for, and whether the first use should spell it out.
+          </p>
+          {state.acronymRules.map((rule, index) => (
+            <div key={index} className="flex flex-wrap items-center gap-2">
+              <Input
+                aria-label={`Acronym ${index + 1}`}
+                placeholder="ROI"
+                className="w-28"
+                value={rule.acronym}
+                maxLength={40}
+                onChange={(event) =>
+                  patch(
+                    "acronymRules",
+                    state.acronymRules.map((entry, i) =>
+                      i === index ? { ...entry, acronym: event.target.value } : entry,
+                    ),
+                  )
+                }
+              />
+              <Input
+                aria-label={`Acronym ${index + 1} expansion`}
+                placeholder="return on investment"
+                className="min-w-40 flex-1"
+                value={rule.expansion}
+                maxLength={200}
+                onChange={(event) =>
+                  patch(
+                    "acronymRules",
+                    state.acronymRules.map((entry, i) =>
+                      i === index ? { ...entry, expansion: event.target.value } : entry,
+                    ),
+                  )
+                }
+              />
+              <label className="flex items-center gap-2 text-xs">
+                <input
+                  type="checkbox"
+                  checked={rule.expand_on_first_use}
+                  onChange={(event) =>
+                    patch(
+                      "acronymRules",
+                      state.acronymRules.map((entry, i) =>
+                        i === index
+                          ? { ...entry, expand_on_first_use: event.target.checked }
+                          : entry,
+                      ),
+                    )
+                  }
+                />
+                Spell out first use
+              </label>
+              <Button
+                size="icon"
+                variant="ghost"
+                aria-label={`Remove acronym ${index + 1}`}
+                onClick={() =>
+                  patch(
+                    "acronymRules",
+                    state.acronymRules.filter((_, i) => i !== index),
+                  )
+                }
+              >
+                <X className="h-4 w-4" />
+              </Button>
+            </div>
+          ))}
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={state.acronymRules.length >= MAX_RULES}
+            onClick={() =>
+              patch("acronymRules", [
+                ...state.acronymRules,
+                { acronym: "", expansion: "", expand_on_first_use: true },
+              ])
+            }
+          >
+            <Plus className="mr-2 h-4 w-4" />
+            Add an acronym
+          </Button>
+        </fieldset>
 
         <div className="space-y-2">
           <Label htmlFor="prohibited">Words to avoid</Label>

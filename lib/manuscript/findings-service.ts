@@ -2,12 +2,15 @@ import "server-only";
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { getDb } from "@/lib/db";
 import {
+  manuscriptChapters,
   manuscriptFindings,
   manuscriptReviewRuns,
   manuscripts,
   type ManuscriptFinding,
 } from "@/db/schema";
 import type { CheckFinding } from "./deterministic-checks";
+import { replaceExactOnce } from "./find-replace";
+import { writeChapterContent } from "./service";
 
 /**
  * Findings persistence and lifecycle.
@@ -387,4 +390,82 @@ export async function listReviewRuns(manuscriptId: string, userId: string, limit
     )
     .orderBy(desc(manuscriptReviewRuns.createdAt))
     .limit(limit);
+}
+
+export type ApplyFindingOutcome =
+  | { kind: "not-found" }
+  /** The finding has no chapter or no quoted passage to replace. */
+  | { kind: "not-applicable" }
+  /** The quoted passage is no longer in the chapter verbatim. */
+  | { kind: "text-changed" }
+  /** The chapter moved between read and write. */
+  | { kind: "conflict" }
+  | { kind: "applied"; edited: boolean; chapterId: string; projectId: string };
+
+/**
+ * Apply a finding's suggestion to its chapter.
+ *
+ * This is the one path by which review output reaches the manuscript, and
+ * it only runs because the author pressed the button — nothing applies a
+ * finding automatically. The order is the safety:
+ *
+ * 1. The finding and the chapter are both resolved with the owner's id.
+ * 2. The quoted passage must still be in the chapter **verbatim**. If the
+ *    author edited it since the review — or the quotation spans an
+ *    emphasis boundary — nothing changes and they are told the text has
+ *    moved, because applying a suggestion to text that changed is how the
+ *    wrong sentence gets rewritten.
+ * 3. The write goes through `writeChapterContent` with the version we
+ *    read, so it snapshots first, re-sanitizes, recounts words, and
+ *    returns an approved chapter to draft.
+ * 4. Only then is the finding marked `accepted` — or `edited`, when the
+ *    author changed the suggestion before applying it.
+ */
+export async function applyFindingSuggestion(
+  findingId: string,
+  userId: string,
+  replacement: string,
+): Promise<ApplyFindingOutcome> {
+  const db = getDb();
+
+  const finding = await findOwnedFinding(findingId, userId);
+  if (!finding || finding.status !== "open") return { kind: "not-found" };
+  if (!finding.chapterId || !finding.originalText) return { kind: "not-applicable" };
+
+  const [chapter] = await db
+    .select()
+    .from(manuscriptChapters)
+    .where(
+      and(eq(manuscriptChapters.id, finding.chapterId), eq(manuscriptChapters.userId, userId)),
+    )
+    .limit(1);
+  if (!chapter) return { kind: "not-found" };
+
+  const { content, found } = replaceExactOnce(
+    chapter.content,
+    finding.originalText,
+    replacement,
+  );
+  if (!found) return { kind: "text-changed" };
+
+  const outcome = await writeChapterContent({
+    chapterId: chapter.id,
+    userId,
+    // The version we just read: a save landing in between is a conflict,
+    // not something to silently overwrite.
+    expectedVersion: chapter.currentVersion,
+    content,
+    source: "edited",
+    // An approval describes text that no longer exists.
+    status: chapter.status === "approved" ? "drafted" : undefined,
+    allowApproved: true,
+  });
+
+  if (outcome.kind === "stale") return { kind: "conflict" };
+  if (outcome.kind !== "saved") return { kind: "not-found" };
+
+  const edited = replacement.trim() !== (finding.suggestedText ?? "").trim();
+  await setFindingStatus(findingId, userId, edited ? "edited" : "accepted");
+
+  return { kind: "applied", edited, chapterId: chapter.id, projectId: finding.projectId };
 }

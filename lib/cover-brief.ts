@@ -122,6 +122,23 @@ export const COVER_HONESTY_RULES = [
   "No imagery you do not have the rights to use commercially.",
 ];
 
+/**
+ * Assembling the cover in a design tool, stated as generic steps.
+ *
+ * Deliberately tool-agnostic instructions the author applies in Canva or
+ * any editor. No template files are bundled and none are claimed; no
+ * protected logos, characters, or brand assets are ever suggested.
+ */
+export const COVER_ASSEMBLY_STEPS = [
+  "Create a canvas at 1600 × 2560 pixels for the ebook cover (in Canva: Custom size).",
+  "Place your background first — a solid colour, a gradient, or an image you have commercial rights to use.",
+  "Add the title in your largest type. It should be readable when the whole cover is 100 pixels wide.",
+  "Add the subtitle smaller, and your author name smaller still. Two typefaces at most.",
+  "Check contrast: step back, squint, or zoom the canvas out to thumbnail size.",
+  "Export as JPEG at full quality for retailer upload; keep the editable design for later revisions.",
+  'For a print cover, start a separate canvas at your trim size plus 0.125" bleed on the outside edges, in CMYK if your tool supports it, and keep text 0.25" inside the trim line.',
+] as const;
+
 export function buildCoverBrief(
   project: Project,
   plan: BookPlan | null,

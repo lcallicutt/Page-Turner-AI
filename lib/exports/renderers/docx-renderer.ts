@@ -3,6 +3,7 @@ import {
   AlignmentType,
   Document,
   Footer,
+  Header,
   HeadingLevel,
   LevelFormat,
   PageBreak,
@@ -225,6 +226,10 @@ export async function renderDocx(
     sections: [
       {
         properties: {
+          // Word's own first-page distinction: the title page gets neither
+          // the running header nor a page number, matching the PDF
+          // renderer's convention of leaving it clean.
+          titlePage: true,
           page: {
             size:
               profile.pageWidth && profile.pageHeight
@@ -241,6 +246,23 @@ export async function renderDocx(
             },
           },
         },
+        headers: profile.includeRunningHeaders
+          ? {
+              default: new Header({
+                children: [
+                  new Paragraph({
+                    alignment: AlignmentType.CENTER,
+                    children: [
+                      new DocxTextRun({
+                        text: profile.headerStyle?.trim() || document.metadata.title,
+                        size: Math.round(profile.bodyFontSize * 2 * 0.8),
+                      }),
+                    ],
+                  }),
+                ],
+              }),
+            }
+          : undefined,
         footers:
           profile.pageNumberPosition === "none"
             ? undefined

@@ -100,6 +100,7 @@ export default async function FormattingPage({
                 chapterTitleAlignment: profile.chapterTitleAlignment,
                 pageNumberPosition: profile.pageNumberPosition,
                 pageNumberStart: profile.pageNumberStart,
+                headerStyle: profile.headerStyle,
                 widowOrphanControl: profile.widowOrphanControl,
                 includeRunningHeaders: profile.includeRunningHeaders,
                 includeTableOfContents: profile.includeTableOfContents,

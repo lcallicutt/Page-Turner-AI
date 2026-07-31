@@ -44,6 +44,7 @@ export interface ProfileView {
   chapterTitleAlignment: string;
   pageNumberPosition: string;
   pageNumberStart: number;
+  headerStyle: string | null;
   widowOrphanControl: boolean;
   includeRunningHeaders: boolean;
   includeTableOfContents: boolean;
@@ -367,6 +368,21 @@ function ProfileForm({ projectId, profile }: { projectId: string; profile: Profi
             checked={state.includeRunningHeaders}
             onChange={(value) => patch("includeRunningHeaders", value)}
           />
+          {state.includeRunningHeaders ? (
+            <div className="space-y-2 pl-6">
+              <Label htmlFor="header-text">Header text</Label>
+              <Input
+                id="header-text"
+                value={state.headerStyle ?? ""}
+                maxLength={120}
+                placeholder="Defaults to your book title"
+                onChange={(event) => patch("headerStyle", event.target.value || null)}
+              />
+              <p className="text-muted-foreground text-xs">
+                Shown at the top of every page except the title page.
+              </p>
+            </div>
+          ) : null}
           <Toggle
             label="Clickable links"
             checked={state.includeHyperlinks}

@@ -158,6 +158,25 @@ async function renderPass(
     }
   }
 
+  // --- Running headers --------------------------------------------------
+  // Written in the same buffered pass as page numbers, and skipping the
+  // title page for the same reason: a header on it reads as a mistake in
+  // a printed proof. The text falls back to the book title, which is what
+  // a reader expects a running header to say.
+  if (profile.includeRunningHeaders) {
+    const headerText = profile.headerStyle?.trim() || document.metadata.title;
+    const range = doc.bufferedPageRange();
+    for (let i = 1; i < range.count; i += 1) {
+      doc.switchToPage(range.start + i);
+      doc.font(headingFont.pdf.regular).fontSize(profile.bodyFontSize * 0.8);
+      doc.text(headerText, profile.insideMargin, Math.max(18, profile.topMargin - 30), {
+        width: width - profile.insideMargin - profile.outsideMargin,
+        align: "center",
+        lineBreak: false,
+      });
+    }
+  }
+
   // --- Page numbers -----------------------------------------------------
   if (profile.pageNumberPosition !== "none") {
     const range = doc.bufferedPageRange();

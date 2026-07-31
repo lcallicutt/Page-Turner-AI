@@ -77,6 +77,7 @@ export default async function EditManuscriptPage({
           prohibitedTerms: styleSheet?.prohibitedTerms ?? [],
           capitalizationRules: styleSheet?.capitalizationRules ?? [],
           hyphenationRules: styleSheet?.hyphenationRules ?? [],
+          acronymRules: styleSheet?.acronymRules ?? [],
           numberStyle: styleSheet?.numberStyle ?? "spell-out-under-ten",
           pointOfView: styleSheet?.pointOfView ?? "second",
           contractionPreference: styleSheet?.contractionPreference ?? "use",
