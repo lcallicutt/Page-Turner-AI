@@ -46,9 +46,7 @@ export function estimateEbookRoyalty(input: EbookEstimateInput): RoyaltyEstimate
   const amount = round2(input.royaltyRate * (input.listPrice - input.deliveryCost));
   const warnings: string[] = [];
   if (amount < 0) {
-    warnings.push(
-      "The delivery cost estimate exceeds the list price at this royalty rate.",
-    );
+    warnings.push("The delivery cost estimate exceeds the list price at this royalty rate.");
   }
   return {
     estimatedRoyaltyAmount: Math.max(0, amount),

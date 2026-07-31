@@ -50,7 +50,11 @@ export function FormatSelector({
     <div className="space-y-3">
       <div className="flex flex-wrap gap-4 text-sm">
         <label className="flex items-center gap-2">
-          <input type="checkbox" checked={formats.has("ebook")} onChange={() => toggle("ebook")} />
+          <input
+            type="checkbox"
+            checked={formats.has("ebook")}
+            onChange={() => toggle("ebook")}
+          />
           Ebook
         </label>
         <label className="flex items-center gap-2">

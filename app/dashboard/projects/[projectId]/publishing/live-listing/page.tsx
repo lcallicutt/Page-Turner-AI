@@ -1,6 +1,12 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import { PublishingNav } from "@/components/publishing/nav";
 import { loadPublishingPage } from "@/lib/publishing/page-guard";
 import { and, eq } from "drizzle-orm";
@@ -10,11 +16,7 @@ import { ListingVerificationForm, ProfileDatesForm } from "@/components/publishi
 
 export const metadata: Metadata = { title: "Live Listing" };
 
-export default async function Page({
-  params,
-}: {
-  params: Promise<{ projectId: string }>;
-}) {
+export default async function Page({ params }: { params: Promise<{ projectId: string }> }) {
   const { projectId } = await params;
   const { userId, profile } = await loadPublishingPage(projectId);
   if (!profile) redirect(`/dashboard/projects/${projectId}/publishing`);
@@ -40,7 +42,8 @@ export default async function Page({
           <ProfileDatesForm
             projectId={projectId}
             initial={{
-              plannedPublishDate: profile.plannedPublishDate?.toISOString().slice(0, 10) ?? null,
+              plannedPublishDate:
+                profile.plannedPublishDate?.toISOString().slice(0, 10) ?? null,
               actualPublishDate: profile.actualPublishDate?.toISOString().slice(0, 10) ?? null,
               liveListingUrl: profile.liveListingUrl,
               publishingStatus: profile.publishingStatus,
@@ -52,8 +55,8 @@ export default async function Page({
         <CardHeader>
           <CardTitle className="text-base">Verify with your own eyes</CardTitle>
           <CardDescription>
-            Nothing is checked automatically — a URL proves nothing about what the page
-            shows. Open the listing and confirm each item yourself.
+            Nothing is checked automatically — a URL proves nothing about what the page shows.
+            Open the listing and confirm each item yourself.
           </CardDescription>
         </CardHeader>
         <CardContent>

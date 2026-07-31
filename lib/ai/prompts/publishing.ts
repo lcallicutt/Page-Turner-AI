@@ -66,10 +66,7 @@ export function buildDescriptionPrompt(
   ]);
 
   const blocks = [
-    userDataBlock(
-      "book title",
-      context.project.selectedTitle ?? context.project.title,
-    ),
+    userDataBlock("book title", context.project.selectedTitle ?? context.project.title),
     userDataBlock("subtitle", context.project.selectedSubtitle),
     userDataBlock("reader", context.plan?.readerOccupation),
     userDataBlock("reader experience level", context.plan?.readerExperienceLevel),

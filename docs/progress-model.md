@@ -98,15 +98,15 @@ chapter rows.
 | Outline                | 15     | Phase 3 |
 | Chapter writing        | 30     | Phase 4 |
 | Editing and formatting | 10     | Phase 5 |
-| Publishing preparation | 5      | later   |
+| Publishing preparation | 5      | Phase 6 |
 | Launch preparation     | 10     | later   |
 
-The two unbuilt stages are declared as constants in
+The one unbuilt stage is declared as a constant in
 `lib/planning/progress.ts` rather than left implicit. That is what keeps
 the bar honest: a project with a fully drafted and approved manuscript
-reads **75**, and one that is also edited, formatted, and successfully
-exported reads **85** — not 100, because exporting a file is not
-publishing a book.
+reads **75**; edited, formatted, and exported reads **85**; and fully
+prepared, published, and verified reads **90** — never 100, because the
+last 10 points belong to launch preparation.
 
 ## Chapter writing progress
 
@@ -158,3 +158,14 @@ strict:
   export; they simply cleaned up afterwards.
 
 Like every other input, the figure is clamped to 0-1 before it is scored.
+
+## Publishing preparation progress
+
+Within its 5 points, `PUBLISHING_WEIGHTS` in `lib/publishing/readiness.ts`
+splits the stage across thirteen steps (formats 5%, final export 15%,
+metadata 15%, description 10%, keywords 10%, categories 10%, pricing
+10%, ISBN 5%, files 10%, checklist 5%, proof 3%, listing 1%, Author
+Central 1%). Three concepts stay separate — preparation progress,
+ready-for-upload, and published-and-verified — and all are derived from
+stored rows by `derivePublishingState`. See
+`docs/phase-6-publishing-prep.md`.

@@ -1,6 +1,12 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import { PublishingNav } from "@/components/publishing/nav";
 import { loadPublishingPage } from "@/lib/publishing/page-guard";
 import { and, asc, eq } from "drizzle-orm";
@@ -12,11 +18,7 @@ import { findRequirement } from "@/lib/publishing/requirements/requirement-servi
 
 export const metadata: Metadata = { title: "Keyword Planning" };
 
-export default async function Page({
-  params,
-}: {
-  params: Promise<{ projectId: string }>;
-}) {
+export default async function Page({ params }: { params: Promise<{ projectId: string }> }) {
   const { projectId } = await params;
   const { userId, profile } = await loadPublishingPage(projectId);
   if (!profile) redirect(`/dashboard/projects/${projectId}/publishing`);
@@ -29,7 +31,9 @@ export default async function Page({
   const candidates = await db
     .select()
     .from(keywordCandidates)
-    .where(and(eq(keywordCandidates.projectId, projectId), eq(keywordCandidates.userId, userId)))
+    .where(
+      and(eq(keywordCandidates.projectId, projectId), eq(keywordCandidates.userId, userId)),
+    )
     .orderBy(asc(keywordCandidates.sortOrder));
   const reference = await findRequirement("keywords.guidelines");
   return (
@@ -41,9 +45,8 @@ export default async function Page({
         <CardHeader>
           <CardTitle className="text-base">Candidate phrases</CardTitle>
           <CardDescription>
-            Scores are the product&apos;s guidance, not marketplace data — no search
-            volumes exist here, because none are real. Selection never guarantees
-            discoverability.
+            Scores are the product&apos;s guidance, not marketplace data — no search volumes
+            exist here, because none are real. Selection never guarantees discoverability.
           </CardDescription>
         </CardHeader>
         <CardContent>

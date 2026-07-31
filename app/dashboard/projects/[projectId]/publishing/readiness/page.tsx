@@ -1,6 +1,12 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import { PublishingNav } from "@/components/publishing/nav";
 import { loadPublishingPage } from "@/lib/publishing/page-guard";
 import { Badge } from "@/components/ui/badge";
@@ -10,11 +16,7 @@ import { calculatePublishingCompletion, PUBLISHING_WEIGHTS } from "@/lib/publish
 
 export const metadata: Metadata = { title: "Publishing Readiness" };
 
-export default async function Page({
-  params,
-}: {
-  params: Promise<{ projectId: string }>;
-}) {
+export default async function Page({ params }: { params: Promise<{ projectId: string }> }) {
   const { projectId } = await params;
   const { userId, profile } = await loadPublishingPage(projectId);
   if (!profile) redirect(`/dashboard/projects/${projectId}/publishing`);
@@ -22,7 +24,11 @@ export default async function Page({
   const percent = Math.round(calculatePublishingCompletion(derived.state) * 100);
   const rows: [keyof typeof derived.state, string, number][] = [
     ["formatSelected", "Formats selected", PUBLISHING_WEIGHTS.formatSelected],
-    ["finalExportSelected", "Validated final export selected", PUBLISHING_WEIGHTS.finalExportSelected],
+    [
+      "finalExportSelected",
+      "Validated final export selected",
+      PUBLISHING_WEIGHTS.finalExportSelected,
+    ],
     ["metadataComplete", "Metadata completed", PUBLISHING_WEIGHTS.metadataComplete],
     ["descriptionApproved", "Description approved", PUBLISHING_WEIGHTS.descriptionApproved],
     ["keywordsSelected", "Keywords selected", PUBLISHING_WEIGHTS.keywordsSelected],
@@ -33,7 +39,11 @@ export default async function Page({
     ["checklistComplete", "KDP checklist complete", PUBLISHING_WEIGHTS.checklistComplete],
     ["proofReviewed", "Preview or proof reviewed", PUBLISHING_WEIGHTS.proofReviewed],
     ["listingVerified", "Live listing verified", PUBLISHING_WEIGHTS.listingVerified],
-    ["authorCentralComplete", "Author Central complete", PUBLISHING_WEIGHTS.authorCentralComplete],
+    [
+      "authorCentralComplete",
+      "Author Central complete",
+      PUBLISHING_WEIGHTS.authorCentralComplete,
+    ],
   ];
   return (
     <div className="mx-auto max-w-4xl space-y-6 py-8">
@@ -56,7 +66,9 @@ export default async function Page({
                   {derived.state[key] ? "done" : "open"}
                 </Badge>
                 <span className="flex-1">{label}</span>
-                <span className="text-muted-foreground text-xs">{Math.round(weight * 100)}%</span>
+                <span className="text-muted-foreground text-xs">
+                  {Math.round(weight * 100)}%
+                </span>
               </li>
             ))}
           </ul>

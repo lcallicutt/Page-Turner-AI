@@ -330,7 +330,18 @@ Three details worth knowing:
 - **Generated files are not stored in PostgreSQL.** `export_jobs` holds a
   `file_reference` into blob storage; see `docs/export-storage.md`.
 
+## Phase 6 publishing tables
+
+Twelve tables (migrations `0009`, `0010`): the publishing profile (one
+per project), retailer metadata, append-only description versions,
+keyword sets and candidates (no search-volume column by design),
+category research records, pricing scenarios with stored assumptions and
+a calculation version, ISBN decisions, global requirement references,
+the format-aware checklist, the publishing event timeline, eyes-on
+listing verifications, and Author Central tasks. No column anywhere may
+hold a credential, tax ID, or bank detail.
+
 ## Deliberately deferred
 
-Publishing metadata and payment tables arrive in later phases alongside
-the features that use them.
+Launch-planning and payment tables arrive in later phases alongside the
+features that use them.

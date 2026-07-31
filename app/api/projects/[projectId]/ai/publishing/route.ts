@@ -271,7 +271,10 @@ export async function POST(
                 })),
               );
             }
-            return { added: fresh.length, skipped: output.keyword_candidates.length - fresh.length };
+            return {
+              added: fresh.length,
+              skipped: output.keyword_candidates.length - fresh.length,
+            };
           },
         });
         return { tool: input.tool, ...outcome.persisted, output: outcome.output };

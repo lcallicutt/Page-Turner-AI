@@ -24,9 +24,8 @@ const {
   checkPublishingEntry,
   findPublishingProfile,
 } = await import("@/lib/publishing/publishing-service");
-const { seedRequirementReferences } = await import(
-  "@/lib/publishing/requirements/requirement-service"
-);
+const { seedRequirementReferences } =
+  await import("@/lib/publishing/requirements/requirement-service");
 const { calculatePublishingCompletion } = await import("@/lib/publishing/readiness");
 
 describeIfDb("publishing against a real database", () => {

@@ -6,10 +6,7 @@ import { Loader2, Plus, Sparkles } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import {
-  saveCategoryAction,
-  updateCategoryStatusAction,
-} from "@/lib/actions/publishing";
+import { saveCategoryAction, updateCategoryStatusAction } from "@/lib/actions/publishing";
 
 export interface CategoryView {
   id: string;
@@ -147,7 +144,11 @@ export function CategoriesPanel({
               <Badge variant="outline">{item.format}</Badge>
               <Badge
                 variant={
-                  item.selected ? "default" : item.researchStatus === "outdated" ? "destructive" : "secondary"
+                  item.selected
+                    ? "default"
+                    : item.researchStatus === "outdated"
+                      ? "destructive"
+                      : "secondary"
                 }
               >
                 {item.selected ? "selected" : item.researchStatus}
@@ -160,7 +161,12 @@ export function CategoriesPanel({
               {item.sourceUrl ? (
                 <>
                   {" · "}
-                  <a href={item.sourceUrl} target="_blank" rel="noopener noreferrer" className="underline">
+                  <a
+                    href={item.sourceUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="underline"
+                  >
                     source
                   </a>
                 </>
@@ -189,7 +195,11 @@ export function CategoriesPanel({
                 disabled={busy !== null}
                 onClick={() =>
                   act(`v-${item.id}`, () =>
-                    updateCategoryStatusAction({ itemId: item.id, markVerified: true, researchStatus: "researched" }),
+                    updateCategoryStatusAction({
+                      itemId: item.id,
+                      markVerified: true,
+                      researchStatus: "researched",
+                    }),
                   )
                 }
               >
@@ -201,7 +211,11 @@ export function CategoriesPanel({
                 disabled={busy !== null}
                 onClick={() =>
                   act(`o-${item.id}`, () =>
-                    updateCategoryStatusAction({ itemId: item.id, researchStatus: "outdated", selected: false }),
+                    updateCategoryStatusAction({
+                      itemId: item.id,
+                      researchStatus: "outdated",
+                      selected: false,
+                    }),
                   )
                 }
               >

@@ -92,7 +92,5 @@ export async function seedRequirementReferences(): Promise<number> {
 export function requirementNeedsWarning(
   reference: Pick<PublishingRequirementReference, "verificationStatus" | "lastVerifiedAt">,
 ): boolean {
-  return (
-    reference.verificationStatus !== "verified" || reference.lastVerifiedAt === null
-  );
+  return reference.verificationStatus !== "verified" || reference.lastVerifiedAt === null;
 }

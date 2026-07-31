@@ -3,7 +3,13 @@ import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import { PublishingNav } from "@/components/publishing/nav";
 import { StartPublishingButton } from "@/components/publishing/start-button";
 import { FormatSelector } from "@/components/publishing/format-selector";
@@ -48,7 +54,9 @@ export default async function PublishingPage({
           </CardHeader>
           <CardContent className="space-y-3">
             <ul className="space-y-1 text-sm">
-              <li>{entry.hasManuscript ? "✓ Manuscript exists" : "· Start your manuscript first"}</li>
+              <li>
+                {entry.hasManuscript ? "✓ Manuscript exists" : "· Start your manuscript first"}
+              </li>
               <li>
                 {entry.hasExport
                   ? "✓ A successful export exists"
@@ -99,8 +107,8 @@ export default async function PublishingPage({
         <CardHeader>
           <CardTitle className="text-base">Where you stand</CardTitle>
           <CardDescription>
-            Three separate things: preparation progress, whether the book is ready to
-            upload, and whether a live listing has been verified.
+            Three separate things: preparation progress, whether the book is ready to upload,
+            and whether a live listing has been verified.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">

@@ -7,13 +7,8 @@ import type { PublishingRequirementReference } from "@/db/schema";
  * explicit warning when it has not been verified — old values are never
  * presented as current.
  */
-export function RequirementNote({
-  reference,
-}: {
-  reference: PublishingRequirementReference;
-}) {
-  const unverified =
-    reference.verificationStatus !== "verified" || !reference.lastVerifiedAt;
+export function RequirementNote({ reference }: { reference: PublishingRequirementReference }) {
+  const unverified = reference.verificationStatus !== "verified" || !reference.lastVerifiedAt;
   return (
     <div className="rounded-md border p-3 text-sm">
       <p className="font-medium">{reference.title}</p>

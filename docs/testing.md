@@ -251,3 +251,14 @@ The generated files are also verified with tools outside the app —
 parse checking the xref, the page count, and the absence of `/FontFile`.
 A renderer test that only asserts on the renderer's own output cannot
 tell you the file opens.
+
+## Phase 6 suites
+
+`tests/unit/publishing.test.ts` (readiness model, estimator, description
+validation, checklist definitions, requirement seeds),
+`tests/integration/publishing.integration.test.ts` (profile lifecycle,
+ownership, format-aware seeding, skipped-never-counts, derived
+readiness — real PostgreSQL), `tests/e2e/publishing.spec.ts` (19 flows:
+every route and AI tool refuses anonymous callers without leaking).
+Break-tested: skipped-as-complete and listing-verification-for-upload
+were each reintroduced and caught.

@@ -29,10 +29,7 @@ import {
   recordPublishingEvent,
   seedChecklistForFormats,
 } from "@/lib/publishing/publishing-service";
-import {
-  estimateEbookRoyalty,
-  estimatePrintRoyalty,
-} from "@/lib/publishing/pricing";
+import { estimateEbookRoyalty, estimatePrintRoyalty } from "@/lib/publishing/pricing";
 import {
   addKeywordSchema,
   createKeywordSetSchema,
@@ -163,8 +160,7 @@ export async function updateProfileAction(input: unknown): Promise<ActionResult>
     const { projectId, plannedPublishDate, actualPublishDate, ...rest } = parsed.data;
 
     const goingLive =
-      rest.publishingStatus === "live" &&
-      loaded.profile.publishingStatus !== "live";
+      rest.publishingStatus === "live" && loaded.profile.publishingStatus !== "live";
 
     await getDb()
       .update(publishingProfiles)
@@ -193,7 +189,12 @@ export async function updateProfileAction(input: unknown): Promise<ActionResult>
         title: "Listing marked live",
         externalUrl: rest.liveListingUrl ?? loaded.profile.liveListingUrl,
       });
-      await recordManuscriptActivity(projectId, userId, "listing_live", "Marked the listing live");
+      await recordManuscriptActivity(
+        projectId,
+        userId,
+        "listing_live",
+        "Marked the listing live",
+      );
     }
     await syncProjectProgress(projectId, userId);
     revalidatePath(publishingPath(projectId));
@@ -227,11 +228,7 @@ export async function saveMetadataAction(input: unknown): Promise<ActionResult> 
 
     // Concurrency: the form carries the updatedAt it loaded. A newer save
     // from another tab rejects rather than being silently overwritten.
-    if (
-      existing &&
-      baseUpdatedAt &&
-      existing.updatedAt.toISOString() !== baseUpdatedAt
-    ) {
+    if (existing && baseUpdatedAt && existing.updatedAt.toISOString() !== baseUpdatedAt) {
       return failure(
         "This metadata was saved elsewhere since you opened it. Reload to see the newer version.",
       );
@@ -462,9 +459,7 @@ export async function addKeywordAction(input: unknown): Promise<ActionResult> {
     const [set] = await db
       .select()
       .from(keywordSets)
-      .where(
-        and(eq(keywordSets.id, parsed.data.keywordSetId), eq(keywordSets.userId, userId)),
-      )
+      .where(and(eq(keywordSets.id, parsed.data.keywordSetId), eq(keywordSets.userId, userId)))
       .limit(1);
     if (!set) return failure(NOT_FOUND_ERROR);
 
@@ -513,9 +508,7 @@ export async function updateKeywordAction(input: unknown): Promise<ActionResult>
         ...(selected !== undefined ? { selected: selected ? 1 : 0 } : {}),
         updatedAt: new Date(),
       })
-      .where(
-        and(eq(keywordCandidates.id, candidateId), eq(keywordCandidates.userId, userId)),
-      )
+      .where(and(eq(keywordCandidates.id, candidateId), eq(keywordCandidates.userId, userId)))
       .returning({ projectId: keywordCandidates.projectId });
     if (!row) return failure(NOT_FOUND_ERROR);
     revalidatePath(publishingPath(row.projectId, "/keywords"));
@@ -536,9 +529,7 @@ export async function setKeywordSetStatusAction(input: unknown): Promise<ActionR
     const [row] = await db
       .update(keywordSets)
       .set({ status: parsed.data.status, updatedAt: new Date() })
-      .where(
-        and(eq(keywordSets.id, parsed.data.keywordSetId), eq(keywordSets.userId, userId)),
-      )
+      .where(and(eq(keywordSets.id, parsed.data.keywordSetId), eq(keywordSets.userId, userId)))
       .returning({ projectId: keywordSets.projectId });
     if (!row) return failure(NOT_FOUND_ERROR);
     if (parsed.data.status === "selected") {
@@ -578,10 +569,7 @@ export async function saveCategoryAction(input: unknown): Promise<ActionResult> 
         .update(categoryResearchItems)
         .set({ ...fields, updatedAt: new Date() })
         .where(
-          and(
-            eq(categoryResearchItems.id, itemId),
-            eq(categoryResearchItems.userId, userId),
-          ),
+          and(eq(categoryResearchItems.id, itemId), eq(categoryResearchItems.userId, userId)),
         )
         .returning({ id: categoryResearchItems.id });
       if (!row) return failure(NOT_FOUND_ERROR);
@@ -613,10 +601,7 @@ export async function updateCategoryStatusAction(input: unknown): Promise<Action
         updatedAt: new Date(),
       })
       .where(
-        and(
-          eq(categoryResearchItems.id, itemId),
-          eq(categoryResearchItems.userId, userId),
-        ),
+        and(eq(categoryResearchItems.id, itemId), eq(categoryResearchItems.userId, userId)),
       )
       .returning({ projectId: categoryResearchItems.projectId });
     if (!row) return failure(NOT_FOUND_ERROR);
@@ -1117,9 +1102,7 @@ export async function updateAuthorCentralTaskAction(input: unknown): Promise<Act
         ...(externalUrl !== undefined ? { externalUrl } : {}),
         updatedAt: new Date(),
       })
-      .where(
-        and(eq(authorCentralTasks.id, taskId), eq(authorCentralTasks.userId, userId)),
-      )
+      .where(and(eq(authorCentralTasks.id, taskId), eq(authorCentralTasks.userId, userId)))
       .returning({ projectId: authorCentralTasks.projectId });
     if (!task) return failure(NOT_FOUND_ERROR);
 

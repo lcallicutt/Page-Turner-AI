@@ -12,12 +12,7 @@ import {
 } from "@/lib/actions/publishing";
 
 type Status =
-  | "not_started"
-  | "in_progress"
-  | "completed"
-  | "skipped"
-  | "blocked"
-  | "needs_recheck";
+  "not_started" | "in_progress" | "completed" | "skipped" | "blocked" | "needs_recheck";
 
 export interface TaskView {
   id: string;

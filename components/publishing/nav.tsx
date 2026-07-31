@@ -21,13 +21,7 @@ const SECTIONS: [string, string][] = [
   ["/history", "History"],
 ];
 
-export function PublishingNav({
-  projectId,
-  current,
-}: {
-  projectId: string;
-  current: string;
-}) {
+export function PublishingNav({ projectId, current }: { projectId: string; current: string }) {
   const base = `/dashboard/projects/${projectId}/publishing`;
   return (
     <nav aria-label="Publishing sections" className="flex flex-wrap gap-1 text-sm">

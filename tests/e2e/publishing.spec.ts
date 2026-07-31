@@ -25,7 +25,9 @@ const ROUTES = [
 
 test.describe("publishing routes require authentication", () => {
   for (const route of ROUTES) {
-    test(`publishing${route || " overview"} redirects a signed-out visitor`, async ({ page }) => {
+    test(`publishing${route || " overview"} redirects a signed-out visitor`, async ({
+      page,
+    }) => {
       await page.goto(`/dashboard/projects/${PROJECT}/publishing${route}`);
       await expect(page).toHaveURL(/sign-in/);
     });
@@ -45,7 +47,12 @@ test.describe("the publishing AI endpoint refuses anonymous callers", () => {
   });
 
   test("every tool is refused the same way", async ({ request }) => {
-    for (const tool of ["keywords", "category-directions", "metadata-review", "readiness-summary"]) {
+    for (const tool of [
+      "keywords",
+      "category-directions",
+      "metadata-review",
+      "readiness-summary",
+    ]) {
       const response = await request.post(AI, { data: { tool } });
       expect(response.status()).toBe(401);
     }

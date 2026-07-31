@@ -1,6 +1,12 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import { PublishingNav } from "@/components/publishing/nav";
 import { loadPublishingPage } from "@/lib/publishing/page-guard";
 import { and, desc, eq } from "drizzle-orm";
@@ -13,11 +19,7 @@ import { validateDescription } from "@/lib/publishing/description-validation";
 
 export const metadata: Metadata = { title: "Book Description" };
 
-export default async function Page({
-  params,
-}: {
-  params: Promise<{ projectId: string }>;
-}) {
+export default async function Page({ params }: { params: Promise<{ projectId: string }> }) {
   const { projectId } = await params;
   const { userId, profile } = await loadPublishingPage(projectId);
   if (!profile) redirect(`/dashboard/projects/${projectId}/publishing`);
@@ -39,8 +41,8 @@ export default async function Page({
         <CardHeader>
           <CardTitle className="text-base">Write, generate, and approve</CardTitle>
           <CardDescription>
-            Every AI draft arrives as a draft. Approving is your explicit act, on a
-            version you read.
+            Every AI draft arrives as a draft. Approving is your explicit act, on a version you
+            read.
           </CardDescription>
         </CardHeader>
         <CardContent>

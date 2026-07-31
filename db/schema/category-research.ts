@@ -1,12 +1,4 @@
-import {
-  index,
-  integer,
-  pgEnum,
-  pgTable,
-  text,
-  timestamp,
-  uuid,
-} from "drizzle-orm/pg-core";
+import { index, integer, pgEnum, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
 import { publishingFormatEnum } from "./publishing-profiles";
 import { projects } from "./projects";
 import { users } from "./users";
@@ -49,9 +41,7 @@ export const categoryResearchItems = pgTable(
     rationale: text("rationale"),
     comparableTitles: text("comparable_titles"),
     fitNotes: text("fit_notes"),
-    researchStatus: categoryResearchStatusEnum("research_status")
-      .notNull()
-      .default("idea"),
+    researchStatus: categoryResearchStatusEnum("research_status").notNull().default("idea"),
     selected: integer("selected").notNull().default(0),
     lastVerifiedAt: timestamp("last_verified_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),

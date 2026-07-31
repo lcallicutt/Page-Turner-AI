@@ -1,11 +1,4 @@
-import {
-  index,
-  pgEnum,
-  pgTable,
-  timestamp,
-  uniqueIndex,
-  uuid,
-} from "drizzle-orm/pg-core";
+import { index, pgEnum, pgTable, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { text } from "drizzle-orm/pg-core";
 import { exportJobs } from "./export-jobs";
 import { projects } from "./projects";
@@ -72,9 +65,7 @@ export const publishingProfiles = pgTable(
     publishingStatus: publishingStatusEnum("publishing_status")
       .notNull()
       .default("not_started"),
-    readinessStatus: publishingReadinessEnum("readiness_status")
-      .notNull()
-      .default("not_ready"),
+    readinessStatus: publishingReadinessEnum("readiness_status").notNull().default("not_ready"),
     selectedExportId: uuid("selected_export_id").references(() => exportJobs.id, {
       onDelete: "set null",
     }),

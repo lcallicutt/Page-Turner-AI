@@ -26,7 +26,14 @@ export function IsbnForm({
 }: {
   projectId: string;
   format: "ebook" | "paperback";
-  initial: { isbnOption: string; isbnValue: string | null; provider: string | null; ownershipName: string | null; decisionNotes: string | null; status: string } | null;
+  initial: {
+    isbnOption: string;
+    isbnValue: string | null;
+    provider: string | null;
+    ownershipName: string | null;
+    decisionNotes: string | null;
+    status: string;
+  } | null;
 }) {
   const router = useRouter();
   const [option, setOption] = React.useState(initial?.isbnOption ?? "undecided");
@@ -78,18 +85,34 @@ export function IsbnForm({
           <>
             <div className="space-y-1.5">
               <Label htmlFor={`isbn-value-${format}`}>ISBN</Label>
-              <Input id={`isbn-value-${format}`} value={value} maxLength={17} onChange={(e) => setValue(e.target.value)} />
+              <Input
+                id={`isbn-value-${format}`}
+                value={value}
+                maxLength={17}
+                onChange={(e) => setValue(e.target.value)}
+              />
             </div>
             <div className="space-y-1.5">
               <Label htmlFor={`isbn-owner-${format}`}>Registered owner / imprint</Label>
-              <Input id={`isbn-owner-${format}`} value={owner} maxLength={120} onChange={(e) => setOwner(e.target.value)} />
+              <Input
+                id={`isbn-owner-${format}`}
+                value={owner}
+                maxLength={120}
+                onChange={(e) => setOwner(e.target.value)}
+              />
             </div>
           </>
         ) : null}
       </div>
       <div className="space-y-1.5">
         <Label htmlFor={`isbn-notes-${format}`}>Notes</Label>
-        <Textarea id={`isbn-notes-${format}`} rows={2} maxLength={2000} value={notes} onChange={(e) => setNotes(e.target.value)} />
+        <Textarea
+          id={`isbn-notes-${format}`}
+          rows={2}
+          maxLength={2000}
+          value={notes}
+          onChange={(e) => setNotes(e.target.value)}
+        />
       </div>
       <div className="flex flex-wrap gap-2">
         <Button size="sm" disabled={busy} onClick={() => save(false)}>
@@ -98,8 +121,7 @@ export function IsbnForm({
         </Button>
         {option === "own_isbn" && value.trim() ? (
           <Button size="sm" variant="outline" disabled={busy} onClick={() => save(true)}>
-            <Check className="mr-2 h-4 w-4" />
-            I verified this against my records
+            <Check className="mr-2 h-4 w-4" />I verified this against my records
           </Button>
         ) : null}
       </div>
@@ -193,11 +215,17 @@ export function VerifyChecklist({
             else router.refresh();
           }}
         >
-          {busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Check className="mr-2 h-4 w-4" />}
+          {busy ? (
+            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+          ) : (
+            <Check className="mr-2 h-4 w-4" />
+          )}
           I checked all of these
         </Button>
         <span className="text-muted-foreground text-xs" aria-live="polite">
-          {verifiedAt ? `Verified ${new Date(verifiedAt).toLocaleDateString()}` : "Not verified yet"}
+          {verifiedAt
+            ? `Verified ${new Date(verifiedAt).toLocaleDateString()}`
+            : "Not verified yet"}
         </span>
       </div>
       {error ? (
@@ -245,8 +273,16 @@ export function ProofRecorder({ projectId }: { projectId: string }) {
           </select>
         </div>
         <div className="space-y-1.5">
-          <Label htmlFor="proof-notes">Notes — issues found, pages affected, action taken</Label>
-          <Textarea id="proof-notes" rows={2} maxLength={2000} value={description} onChange={(e) => setDescription(e.target.value)} />
+          <Label htmlFor="proof-notes">
+            Notes — issues found, pages affected, action taken
+          </Label>
+          <Textarea
+            id="proof-notes"
+            rows={2}
+            maxLength={2000}
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+          />
         </div>
       </div>
       <Button
@@ -319,11 +355,22 @@ export function ListingVerificationForm({
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="space-y-1.5">
           <Label htmlFor="listing-url">Listing URL</Label>
-          <Input id="listing-url" value={listingUrl} maxLength={500} placeholder="https://www.amazon.com/dp/…" onChange={(e) => setListingUrl(e.target.value)} />
+          <Input
+            id="listing-url"
+            value={listingUrl}
+            maxLength={500}
+            placeholder="https://www.amazon.com/dp/…"
+            onChange={(e) => setListingUrl(e.target.value)}
+          />
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="listing-asin">ASIN or identifier</Label>
-          <Input id="listing-asin" value={asin} maxLength={40} onChange={(e) => setAsin(e.target.value)} />
+          <Input
+            id="listing-asin"
+            value={asin}
+            maxLength={40}
+            onChange={(e) => setAsin(e.target.value)}
+          />
         </div>
       </div>
       <fieldset className="space-y-1">
@@ -345,7 +392,13 @@ export function ListingVerificationForm({
       </fieldset>
       <div className="space-y-1.5">
         <Label htmlFor="listing-notes">Notes</Label>
-        <Textarea id="listing-notes" rows={2} maxLength={2000} value={notes} onChange={(e) => setNotes(e.target.value)} />
+        <Textarea
+          id="listing-notes"
+          rows={2}
+          maxLength={2000}
+          value={notes}
+          onChange={(e) => setNotes(e.target.value)}
+        />
       </div>
       <Button
         size="sm"
@@ -411,15 +464,31 @@ export function ProfileDatesForm({
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="space-y-1.5">
           <Label htmlFor="planned-date">Planned publish date</Label>
-          <Input id="planned-date" type="date" value={planned} onChange={(e) => setPlanned(e.target.value)} />
+          <Input
+            id="planned-date"
+            type="date"
+            value={planned}
+            onChange={(e) => setPlanned(e.target.value)}
+          />
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="actual-date">Actual publish date</Label>
-          <Input id="actual-date" type="date" value={actual} onChange={(e) => setActual(e.target.value)} />
+          <Input
+            id="actual-date"
+            type="date"
+            value={actual}
+            onChange={(e) => setActual(e.target.value)}
+          />
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="live-url">Live listing URL</Label>
-          <Input id="live-url" value={url} maxLength={500} placeholder="https://www.amazon.com/dp/…" onChange={(e) => setUrl(e.target.value)} />
+          <Input
+            id="live-url"
+            value={url}
+            maxLength={500}
+            placeholder="https://www.amazon.com/dp/…"
+            onChange={(e) => setUrl(e.target.value)}
+          />
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="pub-status">Status, as you recorded it</Label>
@@ -429,13 +498,18 @@ export function ProfileDatesForm({
             onChange={(e) => setStatus(e.target.value)}
             className="border-input bg-background h-9 w-full rounded-md border px-2 text-sm"
           >
-            {["preparing", "ready_for_upload", "uploaded", "in_review", "live", "update_needed"].map(
-              (value) => (
-                <option key={value} value={value}>
-                  {value.replace(/_/g, " ")}
-                </option>
-              ),
-            )}
+            {[
+              "preparing",
+              "ready_for_upload",
+              "uploaded",
+              "in_review",
+              "live",
+              "update_needed",
+            ].map((value) => (
+              <option key={value} value={value}>
+                {value.replace(/_/g, " ")}
+              </option>
+            ))}
           </select>
         </div>
       </div>

@@ -215,6 +215,28 @@ The AI layer follows the same principles, plus a few of its own:
   name only and answered with one of a fixed set of safe strings; a batch
   failure logs a name and nothing about the manuscript.
 
+## Publishing preparation (Phase 6)
+
+- **The product never touches Amazon.** No login, no submission, no
+  scraping, no session tokens. Listing verification is recorded human
+  observation; no flag is ever set by the system.
+- **No credentials or financial data, structurally.** No schema field can
+  hold a password, tax ID, or bank detail; account checklist items track
+  only that a step was done, and the copy directs those details to
+  Amazon's own forms.
+- **External URLs are https-only, bounded, and credential-free**,
+  validated by `externalUrlSchema` before storage, and never fetched
+  server-side.
+- **Completion state is recorded, readiness is derived.** Actions record
+  what the author did; `derivePublishingState` recomputes every flag from
+  rows. Client-supplied scores, royalties, and statuses change nothing.
+- **Royalty estimates are computed server-side** from author-entered
+  rates, stored with their assumptions and calculation version, and
+  labelled estimates everywhere.
+- **Publishing AI tools** run behind the shared gateway with the same
+  injection guardrails; output is advice — drafts to approve, unselected
+  ideas, summaries that cannot change state.
+
 ## Transport and headers
 
 `next.config.ts` sets `X-Content-Type-Options`, `X-Frame-Options`,

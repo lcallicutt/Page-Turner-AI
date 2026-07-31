@@ -131,7 +131,10 @@ export function nextPublishingAction(
   if (!state.metadataComplete)
     return { label: "Complete your book metadata", href: `${base}/publishing/metadata` };
   if (!state.descriptionApproved)
-    return { label: "Write and approve your description", href: `${base}/publishing/description` };
+    return {
+      label: "Write and approve your description",
+      href: `${base}/publishing/description`,
+    };
   if (!state.keywordsSelected)
     return { label: "Choose your keywords", href: `${base}/publishing/keywords` };
   if (!state.categoriesSelected)
@@ -141,9 +144,15 @@ export function nextPublishingAction(
   if (!state.isbnDecided)
     return { label: "Record your ISBN decision", href: `${base}/publishing/isbn` };
   if (!state.filesVerified)
-    return { label: "Verify your manuscript and cover files", href: `${base}/publishing/files` };
+    return {
+      label: "Verify your manuscript and cover files",
+      href: `${base}/publishing/files`,
+    };
   if (!state.checklistComplete)
-    return { label: "Work through the KDP checklist", href: `${base}/publishing/kdp-checklist` };
+    return {
+      label: "Work through the KDP checklist",
+      href: `${base}/publishing/kdp-checklist`,
+    };
   if (!state.proofReviewed)
     return { label: "Review your preview or proof", href: `${base}/publishing/proof` };
   if (!state.listingVerified)

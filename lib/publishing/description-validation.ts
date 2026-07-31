@@ -21,20 +21,34 @@ export function validateDescription(plain: string): string[] {
   if (/<(script|style|iframe|img|table|div)\b/i.test(trimmed)) {
     problems.push("HTML tags in the text — paste plain text into the retailer form.");
   }
-  if (/(five|5)[- ]star|★{3,}|verified review|"[^"]{10,}"\s*[-–—]\s*(amazon|goodreads)/i.test(trimmed)) {
-    problems.push("Text that reads like a quoted review — retailers prohibit reviews in descriptions.");
+  if (
+    /(five|5)[- ]star|★{3,}|verified review|"[^"]{10,}"\s*[-–—]\s*(amazon|goodreads)/i.test(
+      trimmed,
+    )
+  ) {
+    problems.push(
+      "Text that reads like a quoted review — retailers prohibit reviews in descriptions.",
+    );
   }
   if (/best[- ]?sell(er|ing)|#1\s|number one book/i.test(trimmed)) {
-    problems.push("A bestseller claim — only make it if it is verifiably true, and check retailer policy.");
+    problems.push(
+      "A bestseller claim — only make it if it is verifiably true, and check retailer policy.",
+    );
   }
-  if (/guarantee[ds]?\s+(results|success|income|earnings)|money[- ]back guarantee/i.test(trimmed)) {
-    problems.push("A guarantee of results — unsupported guarantees are risky and often prohibited.");
+  if (
+    /guarantee[ds]?\s+(results|success|income|earnings)|money[- ]back guarantee/i.test(trimmed)
+  ) {
+    problems.push(
+      "A guarantee of results — unsupported guarantees are risky and often prohibited.",
+    );
   }
   if (trimmed.length > 4000) {
     problems.push("Very long — check the retailer's current length limit before pasting.");
   }
   if (words.length < 40) {
-    problems.push("Very short — most descriptions state the problem, the promise, and a next step.");
+    problems.push(
+      "Very short — most descriptions state the problem, the promise, and a next step.",
+    );
   }
   return problems;
 }

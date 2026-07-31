@@ -122,9 +122,16 @@ export function KeywordsPanel({
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="font-medium">{set.setName}</h3>
             <Badge variant="outline">{set.format}</Badge>
-            <Badge variant={set.status === "selected" ? "default" : "secondary"}>{set.status}</Badge>
+            <Badge variant={set.status === "selected" ? "default" : "secondary"}>
+              {set.status}
+            </Badge>
             <span className="ml-auto flex flex-wrap gap-1">
-              <Button size="sm" variant="outline" disabled={busy !== null} onClick={() => generate(set.id)}>
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={busy !== null}
+                onClick={() => generate(set.id)}
+              >
                 {busy === `gen-${set.id}` ? (
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                 ) : (
@@ -196,7 +203,10 @@ export function KeywordsPanel({
                     disabled={busy !== null}
                     onClick={() =>
                       act(`star-${candidate.id}`, () =>
-                        updateKeywordAction({ candidateId: candidate.id, selected: !candidate.selected }),
+                        updateKeywordAction({
+                          candidateId: candidate.id,
+                          selected: !candidate.selected,
+                        }),
                       )
                     }
                   >
@@ -206,12 +216,16 @@ export function KeywordsPanel({
                     />
                   </Button>
                   <span className="font-medium">{candidate.phrase}</span>
-                  {candidate.intent ? <Badge variant="outline">{candidate.intent}</Badge> : null}
-                  <Badge variant="secondary">{candidate.source === "ai" ? "AI idea" : "yours"}</Badge>
+                  {candidate.intent ? (
+                    <Badge variant="outline">{candidate.intent}</Badge>
+                  ) : null}
+                  <Badge variant="secondary">
+                    {candidate.source === "ai" ? "AI idea" : "yours"}
+                  </Badge>
                   {candidate.relevanceScore !== null ? (
                     <span className="text-muted-foreground text-xs">
-                      relevance {candidate.relevanceScore} · specificity {candidate.specificityScore}{" "}
-                      (guidance, not market data)
+                      relevance {candidate.relevanceScore} · specificity{" "}
+                      {candidate.specificityScore} (guidance, not market data)
                     </span>
                   ) : null}
                 </div>

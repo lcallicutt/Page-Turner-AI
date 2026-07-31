@@ -1,6 +1,12 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import { PublishingNav } from "@/components/publishing/nav";
 import { loadPublishingPage } from "@/lib/publishing/page-guard";
 import { and, eq } from "drizzle-orm";
@@ -13,11 +19,7 @@ import { loadPublishingPage as _lp } from "@/lib/publishing/page-guard";
 
 export const metadata: Metadata = { title: "Book Metadata" };
 
-export default async function Page({
-  params,
-}: {
-  params: Promise<{ projectId: string }>;
-}) {
+export default async function Page({ params }: { params: Promise<{ projectId: string }> }) {
   const { projectId } = await params;
   const { userId, profile } = await loadPublishingPage(projectId);
   if (!profile) redirect(`/dashboard/projects/${projectId}/publishing`);
@@ -38,8 +40,8 @@ export default async function Page({
         <CardHeader>
           <CardTitle className="text-base">Retailer-facing details</CardTitle>
           <CardDescription>
-            Nothing is copied from the manuscript automatically — the title you sell under
-            is a decision, and a mismatch shows a warning rather than a sync.
+            Nothing is copied from the manuscript automatically — the title you sell under is a
+            decision, and a mismatch shows a warning rather than a sync.
           </CardDescription>
         </CardHeader>
         <CardContent>

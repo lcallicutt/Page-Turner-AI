@@ -60,23 +60,26 @@ describe("publishing readiness model", () => {
       filesVerified: true,
     };
     expect(isReadyForUpload(prepared, { printSelected: true })).toBe(false);
-    expect(
-      isReadyForUpload({ ...prepared, isbnDecided: true }, { printSelected: true }),
-    ).toBe(true);
+    expect(isReadyForUpload({ ...prepared, isbnDecided: true }, { printSelected: true })).toBe(
+      true,
+    );
   });
 
   it("the next action follows the journey in order", () => {
     expect(nextPublishingAction(EMPTY_PUBLISHING_PROGRESS, "/p").label).toMatch(/format/i);
     expect(
-      nextPublishingAction({ ...EMPTY_PUBLISHING_PROGRESS, formatSelected: true }, "/p")
-        .label,
+      nextPublishingAction({ ...EMPTY_PUBLISHING_PROGRESS, formatSelected: true }, "/p").label,
     ).toMatch(/export/i);
   });
 });
 
 describe("pricing estimator", () => {
   it("computes the ebook estimate transparently", () => {
-    const estimate = estimateEbookRoyalty({ listPrice: 9.99, royaltyRate: 0.7, deliveryCost: 0.1 });
+    const estimate = estimateEbookRoyalty({
+      listPrice: 9.99,
+      royaltyRate: 0.7,
+      deliveryCost: 0.1,
+    });
     expect(estimate.estimatedRoyaltyAmount).toBeCloseTo(6.92, 2);
     expect(estimate.formula).toContain("royalty rate");
     expect(estimate.assumptions.listPrice).toBe(9.99);
@@ -99,7 +102,7 @@ describe("pricing estimator", () => {
 describe("description validation", () => {
   it("flags placeholders, review patterns, and bestseller claims", () => {
     const problems = validateDescription(
-      "A [PLACEHOLDER] book. \"Amazing!\" - Amazon. This #1 bestseller guarantees results for everyone who reads it and then some more words to pad the length out to something respectable for the check.",
+      'A [PLACEHOLDER] book. "Amazing!" - Amazon. This #1 bestseller guarantees results for everyone who reads it and then some more words to pad the length out to something respectable for the check.',
     );
     const joined = problems.join(" ");
     expect(joined).toMatch(/PLACEHOLDER/i);

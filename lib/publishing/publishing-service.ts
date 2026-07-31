@@ -24,10 +24,7 @@ import { findOwnedProject } from "@/lib/db/projects";
 import { findManuscript } from "@/lib/db/manuscript";
 import { countFindings } from "@/lib/manuscript/findings-service";
 import { assembleManuscript } from "@/lib/manuscript/assemble-manuscript";
-import {
-  AUTHOR_CENTRAL_DEFINITIONS,
-  checklistForFormats,
-} from "./checklist-definitions";
+import { AUTHOR_CENTRAL_DEFINITIONS, checklistForFormats } from "./checklist-definitions";
 import { seedRequirementReferences } from "./requirements/requirement-service";
 import {
   EMPTY_PUBLISHING_PROGRESS,
@@ -207,9 +204,7 @@ export async function listPublishingEvents(
   return db
     .select()
     .from(publishingEvents)
-    .where(
-      and(eq(publishingEvents.projectId, projectId), eq(publishingEvents.userId, userId)),
-    )
+    .where(and(eq(publishingEvents.projectId, projectId), eq(publishingEvents.userId, userId)))
     .orderBy(desc(publishingEvents.eventDate))
     .limit(limit);
 }
@@ -218,9 +213,9 @@ export async function listPublishingEvents(
 export function metadataIsComplete(metadata: BookMetadata | null): boolean {
   return Boolean(
     metadata &&
-      metadata.bookTitle?.trim() &&
-      metadata.authorName?.trim() &&
-      metadata.language?.trim(),
+    metadata.bookTitle?.trim() &&
+    metadata.authorName?.trim() &&
+    metadata.language?.trim(),
   );
 }
 
@@ -228,12 +223,12 @@ export function metadataIsComplete(metadata: BookMetadata | null): boolean {
 export function listingIsVerified(row: ListingVerification | null): boolean {
   return Boolean(
     row &&
-      row.verifiedAt &&
-      row.titleVerified &&
-      row.authorVerified &&
-      row.coverVerified &&
-      row.priceVerified &&
-      row.descriptionVerified,
+    row.verifiedAt &&
+    row.titleVerified &&
+    row.authorVerified &&
+    row.coverVerified &&
+    row.priceVerified &&
+    row.descriptionVerified,
   );
 }
 
@@ -326,9 +321,7 @@ export async function derivePublishingState(
   const decisions = await db
     .select()
     .from(isbnDecisions)
-    .where(
-      and(eq(isbnDecisions.projectId, projectId), eq(isbnDecisions.userId, userId)),
-    );
+    .where(and(eq(isbnDecisions.projectId, projectId), eq(isbnDecisions.userId, userId)));
   // Every selected print format needs a real decision. Ebook-only books
   // count as decided by default: no decision is required of them.
   const isbnDecided =
@@ -361,12 +354,9 @@ export async function derivePublishingState(
   const events = await db
     .select({ eventType: publishingEvents.eventType })
     .from(publishingEvents)
-    .where(
-      and(eq(publishingEvents.projectId, projectId), eq(publishingEvents.userId, userId)),
-    );
+    .where(and(eq(publishingEvents.projectId, projectId), eq(publishingEvents.userId, userId)));
   const proofReviewed = events.some(
-    (event) =>
-      event.eventType === "preview_reviewed" || event.eventType === "proof_received",
+    (event) => event.eventType === "preview_reviewed" || event.eventType === "proof_received",
   );
 
   const [listing] = await db
@@ -384,18 +374,14 @@ export async function derivePublishingState(
     .select({ status: authorCentralTasks.status })
     .from(authorCentralTasks)
     .where(
-      and(
-        eq(authorCentralTasks.projectId, projectId),
-        eq(authorCentralTasks.userId, userId),
-      ),
+      and(eq(authorCentralTasks.projectId, projectId), eq(authorCentralTasks.userId, userId)),
     );
   const authorCentralComplete =
     acTasks.length > 0 && acTasks.every((task) => task.status === "completed");
 
   // The selected export must exist, be completed, and be final for the
   // "final export" flag; a draft selection is progress with a warning.
-  let selectedExport: { exportMode: string; manuscriptChecksum: string | null } | null =
-    null;
+  let selectedExport: { exportMode: string; manuscriptChecksum: string | null } | null = null;
   if (profile.selectedExportId) {
     const [job] = await db
       .select({
@@ -405,9 +391,7 @@ export async function derivePublishingState(
         fileDeleted: exportJobs.fileDeleted,
       })
       .from(exportJobs)
-      .where(
-        and(eq(exportJobs.id, profile.selectedExportId), eq(exportJobs.userId, userId)),
-      )
+      .where(and(eq(exportJobs.id, profile.selectedExportId), eq(exportJobs.userId, userId)))
       .limit(1);
     if (job && job.status === "completed" && !job.fileDeleted) selectedExport = job;
   }
@@ -434,58 +418,59 @@ export async function derivePublishingState(
   // the flags.
   const issues: ReadinessIssue[] = [];
   if (options.withIssues !== false) {
-  if (selectedExport === null) {
-    issues.push({
-      severity: "warning",
-      message: "No export is selected for upload yet.",
-      href: `${base}/publishing/files`,
-    });
-  } else if (selectedExport.exportMode !== "final") {
-    issues.push({
-      severity: "warning",
-      message: "The selected export is a draft. Generate and select a final export before uploading.",
-      href: `${base}/publishing/files`,
-    });
-  }
-
-  const manuscript = await findManuscript(projectId, userId);
-  if (manuscript && selectedExport?.manuscriptChecksum) {
-    const assembled = await assembleManuscript(projectId, userId);
-    if (
-      assembled &&
-      assembled.document.metadata.checksum !== selectedExport.manuscriptChecksum
-    ) {
+    if (selectedExport === null) {
       issues.push({
         severity: "warning",
-        message: "The manuscript has changed since the selected export was generated.",
-        href: `${base}/exports/new`,
+        message: "No export is selected for upload yet.",
+        href: `${base}/publishing/files`,
       });
-    }
-  }
-  if (manuscript) {
-    const findings = await countFindings(manuscript.id, userId);
-    if (findings.blocking > 0) {
+    } else if (selectedExport.exportMode !== "final") {
       issues.push({
-        severity: "blocking",
-        message: `${findings.blocking} blocking manuscript issue${findings.blocking === 1 ? "" : "s"} remain open.`,
-        href: `${base}/manuscript/findings`,
+        severity: "warning",
+        message:
+          "The selected export is a draft. Generate and select a final export before uploading.",
+        href: `${base}/publishing/files`,
       });
     }
-  }
-  if (!state.metadataComplete) {
-    issues.push({
-      severity: "warning",
-      message: "Book metadata is incomplete.",
-      href: `${base}/publishing/metadata`,
-    });
-  }
-  if (!profile.coverVerifiedAt) {
-    issues.push({
-      severity: "warning",
-      message: "The cover has not been verified against its checklist.",
-      href: `${base}/publishing/files`,
-    });
-  }
+
+    const manuscript = await findManuscript(projectId, userId);
+    if (manuscript && selectedExport?.manuscriptChecksum) {
+      const assembled = await assembleManuscript(projectId, userId);
+      if (
+        assembled &&
+        assembled.document.metadata.checksum !== selectedExport.manuscriptChecksum
+      ) {
+        issues.push({
+          severity: "warning",
+          message: "The manuscript has changed since the selected export was generated.",
+          href: `${base}/exports/new`,
+        });
+      }
+    }
+    if (manuscript) {
+      const findings = await countFindings(manuscript.id, userId);
+      if (findings.blocking > 0) {
+        issues.push({
+          severity: "blocking",
+          message: `${findings.blocking} blocking manuscript issue${findings.blocking === 1 ? "" : "s"} remain open.`,
+          href: `${base}/manuscript/findings`,
+        });
+      }
+    }
+    if (!state.metadataComplete) {
+      issues.push({
+        severity: "warning",
+        message: "Book metadata is incomplete.",
+        href: `${base}/publishing/metadata`,
+      });
+    }
+    if (!profile.coverVerifiedAt) {
+      issues.push({
+        severity: "warning",
+        message: "The cover has not been verified against its checklist.",
+        href: `${base}/publishing/files`,
+      });
+    }
   }
 
   return {

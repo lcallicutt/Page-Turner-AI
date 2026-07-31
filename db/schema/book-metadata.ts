@@ -18,13 +18,7 @@ import { users } from "./users";
  */
 export type Contributor = {
   role:
-    | "author"
-    | "editor"
-    | "illustrator"
-    | "translator"
-    | "foreword"
-    | "photographer"
-    | "other";
+    "author" | "editor" | "illustrator" | "translator" | "foreword" | "photographer" | "other";
   name: string;
 };
 

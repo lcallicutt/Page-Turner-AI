@@ -1,6 +1,12 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import { PublishingNav } from "@/components/publishing/nav";
 import { loadPublishingPage } from "@/lib/publishing/page-guard";
 import { and, asc, eq } from "drizzle-orm";
@@ -10,18 +16,16 @@ import { TaskList } from "@/components/publishing/task-list";
 
 export const metadata: Metadata = { title: "Author Central" };
 
-export default async function Page({
-  params,
-}: {
-  params: Promise<{ projectId: string }>;
-}) {
+export default async function Page({ params }: { params: Promise<{ projectId: string }> }) {
   const { projectId } = await params;
   const { userId, profile } = await loadPublishingPage(projectId);
   if (!profile) redirect(`/dashboard/projects/${projectId}/publishing`);
   const tasks = await getDb()
     .select()
     .from(authorCentralTasks)
-    .where(and(eq(authorCentralTasks.projectId, projectId), eq(authorCentralTasks.userId, userId)))
+    .where(
+      and(eq(authorCentralTasks.projectId, projectId), eq(authorCentralTasks.userId, userId)),
+    )
     .orderBy(asc(authorCentralTasks.sortOrder));
   return (
     <div className="mx-auto max-w-3xl space-y-6 py-8">
@@ -31,9 +35,8 @@ export default async function Page({
         <CardHeader>
           <CardTitle className="text-base">Your author profile, step by step</CardTitle>
           <CardDescription>
-            Done by you, inside Author Central. Nothing here logs in for you or uploads on
-            your behalf, and editorial reviews belong there only when real people wrote
-            them.
+            Done by you, inside Author Central. Nothing here logs in for you or uploads on your
+            behalf, and editorial reviews belong there only when real people wrote them.
           </CardDescription>
         </CardHeader>
         <CardContent>

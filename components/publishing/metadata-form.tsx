@@ -107,44 +107,104 @@ export function MetadataForm({
     <div className="space-y-5">
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Language">
-          <Input value={state.language} maxLength={60} onChange={(e) => patch("language", e.target.value)} />
+          <Input
+            value={state.language}
+            maxLength={60}
+            onChange={(e) => patch("language", e.target.value)}
+          />
         </Field>
         <Field label="Book title">
-          <Input value={state.bookTitle ?? ""} maxLength={200} onChange={(e) => patch("bookTitle", text(e.target.value))} />
+          <Input
+            value={state.bookTitle ?? ""}
+            maxLength={200}
+            onChange={(e) => patch("bookTitle", text(e.target.value))}
+          />
         </Field>
         <Field label="Subtitle">
-          <Input value={state.subtitle ?? ""} maxLength={200} onChange={(e) => patch("subtitle", text(e.target.value))} />
+          <Input
+            value={state.subtitle ?? ""}
+            maxLength={200}
+            onChange={(e) => patch("subtitle", text(e.target.value))}
+          />
         </Field>
         <Field label="Author name">
-          <Input value={state.authorName ?? ""} maxLength={120} onChange={(e) => patch("authorName", text(e.target.value))} />
+          <Input
+            value={state.authorName ?? ""}
+            maxLength={120}
+            onChange={(e) => patch("authorName", text(e.target.value))}
+          />
         </Field>
         <Field label="Series name">
-          <Input value={state.seriesName ?? ""} maxLength={200} onChange={(e) => patch("seriesName", text(e.target.value))} />
+          <Input
+            value={state.seriesName ?? ""}
+            maxLength={200}
+            onChange={(e) => patch("seriesName", text(e.target.value))}
+          />
         </Field>
         <Field label="Series number">
-          <Input type="number" min={1} max={999} value={state.seriesNumber ?? ""} onChange={(e) => patch("seriesNumber", num(e.target.value))} />
+          <Input
+            type="number"
+            min={1}
+            max={999}
+            value={state.seriesNumber ?? ""}
+            onChange={(e) => patch("seriesNumber", num(e.target.value))}
+          />
         </Field>
         <Field label="Edition number">
-          <Input type="number" min={1} max={99} value={state.editionNumber ?? ""} onChange={(e) => patch("editionNumber", num(e.target.value))} />
+          <Input
+            type="number"
+            min={1}
+            max={99}
+            value={state.editionNumber ?? ""}
+            onChange={(e) => patch("editionNumber", num(e.target.value))}
+          />
         </Field>
         <Field label="Publisher">
-          <Input value={state.publisherName ?? ""} maxLength={200} onChange={(e) => patch("publisherName", text(e.target.value))} />
+          <Input
+            value={state.publisherName ?? ""}
+            maxLength={200}
+            onChange={(e) => patch("publisherName", text(e.target.value))}
+          />
         </Field>
         <Field label="Imprint">
-          <Input value={state.imprintName ?? ""} maxLength={200} onChange={(e) => patch("imprintName", text(e.target.value))} />
+          <Input
+            value={state.imprintName ?? ""}
+            maxLength={200}
+            onChange={(e) => patch("imprintName", text(e.target.value))}
+          />
         </Field>
         <Field label="Planned publication date">
-          <Input type="date" value={state.publicationDate ?? ""} onChange={(e) => patch("publicationDate", e.target.value || null)} />
+          <Input
+            type="date"
+            value={state.publicationDate ?? ""}
+            onChange={(e) => patch("publicationDate", e.target.value || null)}
+          />
         </Field>
         <Field label="Primary audience">
-          <Input value={state.primaryAudience ?? ""} maxLength={600} onChange={(e) => patch("primaryAudience", text(e.target.value))} />
+          <Input
+            value={state.primaryAudience ?? ""}
+            maxLength={600}
+            onChange={(e) => patch("primaryAudience", text(e.target.value))}
+          />
         </Field>
         <div className="grid grid-cols-2 gap-2">
           <Field label="Min reader age">
-            <Input type="number" min={0} max={120} value={state.minimumReaderAge ?? ""} onChange={(e) => patch("minimumReaderAge", num(e.target.value))} />
+            <Input
+              type="number"
+              min={0}
+              max={120}
+              value={state.minimumReaderAge ?? ""}
+              onChange={(e) => patch("minimumReaderAge", num(e.target.value))}
+            />
           </Field>
           <Field label="Max reader age">
-            <Input type="number" min={0} max={120} value={state.maximumReaderAge ?? ""} onChange={(e) => patch("maximumReaderAge", num(e.target.value))} />
+            <Input
+              type="number"
+              min={0}
+              max={120}
+              value={state.maximumReaderAge ?? ""}
+              onChange={(e) => patch("maximumReaderAge", num(e.target.value))}
+            />
           </Field>
         </div>
       </div>
@@ -152,9 +212,8 @@ export function MetadataForm({
       {titleMismatch ? (
         <p className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm dark:border-amber-900 dark:bg-amber-950/40">
           The publishing title differs from the manuscript title (&ldquo;{manuscriptTitle}
-          &rdquo;). That can be deliberate — publishing under a different title is a
-          decision — but check it is not a typo. Nothing is synced automatically in either
-          direction.
+          &rdquo;). That can be deliberate — publishing under a different title is a decision —
+          but check it is not a typo. Nothing is synced automatically in either direction.
         </p>
       ) : null}
 
@@ -171,7 +230,9 @@ export function MetadataForm({
               onChange={(e) =>
                 patch(
                   "contributors",
-                  state.contributors.map((c, i) => (i === index ? { ...c, role: e.target.value } : c)),
+                  state.contributors.map((c, i) =>
+                    i === index ? { ...c, role: e.target.value } : c,
+                  ),
                 )
               }
               className="border-input bg-background h-9 rounded-md border px-2 text-sm"
@@ -189,7 +250,9 @@ export function MetadataForm({
               onChange={(e) =>
                 patch(
                   "contributors",
-                  state.contributors.map((c, i) => (i === index ? { ...c, name: e.target.value } : c)),
+                  state.contributors.map((c, i) =>
+                    i === index ? { ...c, name: e.target.value } : c,
+                  ),
                 )
               }
             />
@@ -198,7 +261,10 @@ export function MetadataForm({
               variant="ghost"
               aria-label={`Remove contributor ${index + 1}`}
               onClick={() =>
-                patch("contributors", state.contributors.filter((_, i) => i !== index))
+                patch(
+                  "contributors",
+                  state.contributors.filter((_, i) => i !== index),
+                )
               }
             >
               <X className="h-4 w-4" />
@@ -209,7 +275,9 @@ export function MetadataForm({
           size="sm"
           variant="outline"
           disabled={state.contributors.length >= 10}
-          onClick={() => patch("contributors", [...state.contributors, { role: "author", name: "" }])}
+          onClick={() =>
+            patch("contributors", [...state.contributors, { role: "author", name: "" }])
+          }
         >
           <Plus className="mr-2 h-4 w-4" />
           Add a contributor
@@ -218,11 +286,19 @@ export function MetadataForm({
 
       <div className="space-y-3">
         <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" checked={state.adultContentFlag} onChange={(e) => patch("adultContentFlag", e.target.checked)} />
+          <input
+            type="checkbox"
+            checked={state.adultContentFlag}
+            onChange={(e) => patch("adultContentFlag", e.target.checked)}
+          />
           Contains adult content
         </label>
         <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" checked={state.publicDomainFlag} onChange={(e) => patch("publicDomainFlag", e.target.checked)} />
+          <input
+            type="checkbox"
+            checked={state.publicDomainFlag}
+            onChange={(e) => patch("publicDomainFlag", e.target.checked)}
+          />
           This is a public-domain work
         </label>
       </div>
@@ -237,7 +313,12 @@ export function MetadataForm({
         />
       </Field>
       <Field label="Internal notes">
-        <Textarea rows={2} maxLength={2000} value={state.metadataNotes ?? ""} onChange={(e) => patch("metadataNotes", text(e.target.value))} />
+        <Textarea
+          rows={2}
+          maxLength={2000}
+          value={state.metadataNotes ?? ""}
+          onChange={(e) => patch("metadataNotes", text(e.target.value))}
+        />
       </Field>
 
       <div className="flex items-center gap-3">

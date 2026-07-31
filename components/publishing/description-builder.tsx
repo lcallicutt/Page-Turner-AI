@@ -7,10 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import {
-  approveDescriptionAction,
-  saveDescriptionAction,
-} from "@/lib/actions/publishing";
+import { approveDescriptionAction, saveDescriptionAction } from "@/lib/actions/publishing";
 
 export interface DescriptionVersionView {
   id: string;
@@ -139,7 +136,12 @@ export function DescriptionBuilder({
           {busy === "save" ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
           Save as a new version
         </Button>
-        <Button size="sm" variant="outline" disabled={busy !== null} onClick={() => generate("description")}>
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={busy !== null}
+          onClick={() => generate("description")}
+        >
           {busy === "description" ? (
             <Loader2 className="mr-2 h-4 w-4 animate-spin" />
           ) : (
@@ -215,7 +217,9 @@ export function DescriptionBuilder({
             <li key={version.id} className="rounded-lg border p-3 text-sm">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="font-medium">v{version.versionNumber}</span>
-                <Badge variant="outline">{version.createdBy === "ai" ? "AI draft" : "You"}</Badge>
+                <Badge variant="outline">
+                  {version.createdBy === "ai" ? "AI draft" : "You"}
+                </Badge>
                 <Badge variant={version.status === "approved" ? "default" : "secondary"}>
                   {version.status}
                 </Badge>
@@ -223,7 +227,11 @@ export function DescriptionBuilder({
                   {version.wordCount} words · {new Date(version.createdAt).toLocaleDateString()}
                 </span>
                 <span className="ml-auto flex gap-1">
-                  <Button size="sm" variant="ghost" onClick={() => setContent(version.plainTextContent)}>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => setContent(version.plainTextContent)}
+                  >
                     Load into editor
                   </Button>
                   {version.status !== "approved" ? (
@@ -232,7 +240,10 @@ export function DescriptionBuilder({
                       variant="outline"
                       disabled={busy !== null}
                       onClick={() =>
-                        run(() => approveDescriptionAction({ descriptionId: version.id }), version.id)
+                        run(
+                          () => approveDescriptionAction({ descriptionId: version.id }),
+                          version.id,
+                        )
                       }
                     >
                       {busy === version.id ? (

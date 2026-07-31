@@ -47,9 +47,7 @@ export const descriptionOutputSchema = z.object({
   unsupported_claim_warnings: z
     .array(bounded(300))
     .max(6)
-    .describe(
-      "Anything in the draft the author must verify or personalize before using.",
-    ),
+    .describe("Anything in the draft the author must verify or personalize before using."),
 });
 
 // --- Keywords -------------------------------------------------------------

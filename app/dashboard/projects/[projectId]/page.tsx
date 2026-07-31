@@ -10,8 +10,14 @@ import { findAcceptedPositioning } from "@/lib/db/ai";
 import { findManuscript, listChapterSummaries } from "@/lib/db/manuscript";
 import { calculateManuscriptStats, formatWordCount } from "@/lib/manuscript/stats";
 import { calculateEditingState } from "@/lib/manuscript/editing-progress";
-import { derivePublishingState, findPublishingProfile } from "@/lib/publishing/publishing-service";
-import { calculatePublishingCompletion, nextPublishingAction } from "@/lib/publishing/readiness";
+import {
+  derivePublishingState,
+  findPublishingProfile,
+} from "@/lib/publishing/publishing-service";
+import {
+  calculatePublishingCompletion,
+  nextPublishingAction,
+} from "@/lib/publishing/readiness";
 import { countFindings } from "@/lib/manuscript/findings-service";
 import { listExports } from "@/lib/exports/export-service";
 import {
@@ -312,14 +318,22 @@ export default async function ProjectOverviewPage({
             <div className="flex flex-wrap gap-2">
               <Button asChild>
                 <Link
-                  href={nextPublishingAction(publishing.state, `/dashboard/projects/${projectId}`).href}
+                  href={
+                    nextPublishingAction(publishing.state, `/dashboard/projects/${projectId}`)
+                      .href
+                  }
                 >
-                  {nextPublishingAction(publishing.state, `/dashboard/projects/${projectId}`).label}
+                  {
+                    nextPublishingAction(publishing.state, `/dashboard/projects/${projectId}`)
+                      .label
+                  }
                   <ArrowRight className="size-4" aria-hidden="true" />
                 </Link>
               </Button>
               <Button variant="outline" asChild>
-                <Link href={`/dashboard/projects/${projectId}/publishing`}>Open publishing</Link>
+                <Link href={`/dashboard/projects/${projectId}/publishing`}>
+                  Open publishing
+                </Link>
               </Button>
             </div>
           </CardContent>

@@ -1,6 +1,12 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import { PublishingNav } from "@/components/publishing/nav";
 import { loadPublishingPage } from "@/lib/publishing/page-guard";
 import Link from "next/link";
@@ -13,11 +19,7 @@ import { findRequirement } from "@/lib/publishing/requirements/requirement-servi
 
 export const metadata: Metadata = { title: "File Readiness" };
 
-export default async function Page({
-  params,
-}: {
-  params: Promise<{ projectId: string }>;
-}) {
+export default async function Page({ params }: { params: Promise<{ projectId: string }> }) {
   const { projectId } = await params;
   const { userId, profile } = await loadPublishingPage(projectId);
   if (!profile) redirect(`/dashboard/projects/${projectId}/publishing`);
@@ -76,13 +78,18 @@ export default async function Page({
           ) : (
             <ul className="space-y-2">
               {jobs.map((job) => (
-                <li key={job.id} className="flex flex-wrap items-center gap-2 rounded-lg border p-3 text-sm">
+                <li
+                  key={job.id}
+                  className="flex flex-wrap items-center gap-2 rounded-lg border p-3 text-sm"
+                >
                   <span className="min-w-0 flex-1 font-medium">{job.fileName}</span>
                   <Badge variant="outline">{job.exportType.toUpperCase()}</Badge>
                   <Badge variant={job.exportMode === "final" ? "default" : "secondary"}>
                     {job.exportMode}
                   </Badge>
-                  <span className="text-muted-foreground">{job.createdAt.toLocaleDateString()}</span>
+                  <span className="text-muted-foreground">
+                    {job.createdAt.toLocaleDateString()}
+                  </span>
                   <SelectExportButton
                     projectId={projectId}
                     exportId={job.id}
@@ -130,8 +137,8 @@ export default async function Page({
         <CardHeader>
           <CardTitle className="text-base">Cover checklist</CardTitle>
           <CardDescription>
-            Dimensions are the retailer&apos;s current requirement — check the source
-            below, and the cover brief for working figures.
+            Dimensions are the retailer&apos;s current requirement — check the source below, and
+            the cover brief for working figures.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">

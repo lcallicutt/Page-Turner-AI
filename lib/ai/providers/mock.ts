@@ -193,7 +193,8 @@ const MOCK_DESCRIPTION = {
   headline: "[Mock] Run your first team without guessing.",
   hook: "[Mock] The promotion came with a team, a calendar full of meetings, and no script for any of it.",
   problem: "[Mock] New managers avoid the feedback conversation until it becomes a crisis.",
-  promise: "[Mock] This book hands you the exact words for the conversations nobody trains you for.",
+  promise:
+    "[Mock] This book hands you the exact words for the conversations nobody trains you for.",
   benefits: [
     "[Mock] Open a feedback conversation without damaging the relationship.",
     "[Mock] Run a one-to-one that people stop cancelling.",
@@ -234,7 +235,8 @@ const MOCK_KEYWORDS = {
       rationale: "[Mock] Adjacent topic readers search for.",
       specificity: 60,
       relevance: 50,
-      risk_flag: "[Mock] This is another book's title — using it as a keyword risks policy problems.",
+      risk_flag:
+        "[Mock] This is another book's title — using it as a keyword risks policy problems.",
     },
     {
       phrase: "[mock] one on one meeting template",
