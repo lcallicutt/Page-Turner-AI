@@ -40,6 +40,26 @@ export const activityTypeEnum = pgEnum("activity_type", [
   "formatting_updated",
   "manuscript_exported",
   "export_deleted",
+  // Phase 6: publishing preparation milestones.
+  "publishing_started",
+  "publishing_format_selected",
+  "publishing_metadata_completed",
+  "description_approved",
+  "keyword_set_selected",
+  "categories_shortlisted",
+  "pricing_plan_selected",
+  "isbn_decision_recorded",
+  "publishing_export_selected",
+  "file_readiness_verified",
+  "checklist_section_completed",
+  "upload_recorded",
+  "preview_reviewed",
+  "proof_ordered",
+  "proof_received",
+  "corrections_recorded",
+  "listing_live",
+  "listing_verified",
+  "author_central_completed",
 ]);
 
 /**
