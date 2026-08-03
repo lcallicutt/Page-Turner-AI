@@ -80,7 +80,9 @@ export default async function PublishingPage({
 
   const derived = await derivePublishingState(projectId, userId);
   const percent = Math.round(calculatePublishingCompletion(derived.state) * 100);
-  const next = nextPublishingAction(derived.state, base);
+  const next = nextPublishingAction(derived.state, base, {
+    blockingFindingsCount: derived.blockingFindingsCount,
+  });
 
   return (
     <div className="mx-auto max-w-4xl space-y-6 py-8">

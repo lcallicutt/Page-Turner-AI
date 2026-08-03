@@ -262,3 +262,19 @@ readiness — real PostgreSQL), `tests/e2e/publishing.spec.ts` (19 flows:
 every route and AI tool refuses anonymous callers without leaking).
 Break-tested: skipped-as-complete and listing-verification-for-upload
 were each reintroduced and caught.
+
+A later Bugbot remediation round on the same phase added:
+`tests/integration/publishing-remediation.integration.test.ts`
+(checklist completion scoped to selected formats across five scenarios,
+hardcover excluded from ISBN readiness, `readyForUpload` reflecting open
+blocking manuscript findings on every `derivePublishingState` call
+path — real PostgreSQL), and
+`tests/integration/publishing-actions-and-ai-route.integration.test.ts`
+(the metadata concurrency token refreshing after a save, the publishing
+AI route's typed 404/400 for missing resources, and AI-generated
+descriptions sanitized to parity with a manual save — real Postgres,
+Clerk's `auth()` mocked to a fixture user, `AI_PROVIDER=mock`). Also
+`tests/unit/metadata-form.test.tsx` (the metadata page's first-visit,
+no-row render; the form adopting a fresh concurrency token after save).
+Every fix was break-tested: each regression test was confirmed to fail
+when its corresponding defect was temporarily reintroduced.

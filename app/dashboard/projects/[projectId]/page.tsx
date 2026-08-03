@@ -319,13 +319,15 @@ export default async function ProjectOverviewPage({
               <Button asChild>
                 <Link
                   href={
-                    nextPublishingAction(publishing.state, `/dashboard/projects/${projectId}`)
-                      .href
+                    nextPublishingAction(publishing.state, `/dashboard/projects/${projectId}`, {
+                      blockingFindingsCount: publishing.blockingFindingsCount,
+                    }).href
                   }
                 >
                   {
-                    nextPublishingAction(publishing.state, `/dashboard/projects/${projectId}`)
-                      .label
+                    nextPublishingAction(publishing.state, `/dashboard/projects/${projectId}`, {
+                      blockingFindingsCount: publishing.blockingFindingsCount,
+                    }).label
                   }
                   <ArrowRight className="size-4" aria-hidden="true" />
                 </Link>

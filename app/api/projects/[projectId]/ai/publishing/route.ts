@@ -10,7 +10,7 @@ import {
 } from "@/db/schema";
 import { findOwnedProjectWithPlan } from "@/lib/db/projects";
 import { listChapterSummaries } from "@/lib/db/manuscript";
-import { richTextToPlainText } from "@/lib/manuscript/rich-text";
+import { countWords, richTextToPlainText, sanitizeRichText } from "@/lib/manuscript/rich-text";
 import { runStructuredGeneration } from "@/lib/ai/generation-service";
 import {
   buildCategoryDirectionsPrompt,
@@ -65,10 +65,18 @@ export async function POST(
   }
   const input = parsed.data;
 
-  return handleGeneration(projectId, async (id, userId) => {
+  // Missing/invalid resources resolve to a typed 404/400 here rather than
+  // propagating an error through `handleGeneration`, which would answer
+  // with a generic 500 — see the same pattern in ai/review/route.ts.
+  const terminal: { value: { message: string; status: number } | null } = { value: null };
+
+  const response = await handleGeneration(projectId, async (id, userId) => {
     const db = getDb();
     const loaded = await findOwnedProjectWithPlan(id, userId);
-    if (!loaded) throw new Error("NotFound");
+    if (!loaded) {
+      terminal.value = { message: "That project could not be found.", status: 404 };
+      return null;
+    }
 
     const chapters = await listChapterSummaries(id, userId);
     const chapterTitles = chapters.map((chapter) => chapter.title);
@@ -107,7 +115,13 @@ export async function POST(
 
         let currentDraft: string | undefined;
         if (kind === "book-description-revision") {
-          if (!input.descriptionId) throw new Error("NotFound");
+          if (!input.descriptionId) {
+            terminal.value = {
+              message: "A description revision requires the draft you are revising.",
+              status: 400,
+            };
+            return null;
+          }
           const [draft] = await db
             .select()
             .from(bookDescriptions)
@@ -119,7 +133,13 @@ export async function POST(
               ),
             )
             .limit(1);
-          if (!draft) throw new Error("NotFound");
+          if (!draft) {
+            terminal.value = {
+              message: "That description draft could not be found.",
+              status: 404,
+            };
+            return null;
+          }
           currentDraft = draft.plainTextContent;
         }
 
@@ -144,13 +164,19 @@ export async function POST(
           // refunds the usage slot — and it is a *draft*: approval is a
           // separate, human action.
           persist: async (output, generationId) => {
-            const paragraphs = output.full_description
+            // Routed through the same allow-list sanitizer as a manual
+            // save (`saveDescriptionAction`) — model output gets no free
+            // pass into a column a manual save would otherwise sanitize.
+            // Paragraphs are built unescaped: `sanitizeRichText` escapes
+            // text nodes itself, so pre-escaping here would double-escape.
+            const rawHtml = output.full_description
               .split(/\n{2,}/)
               .map((part) => part.trim())
               .filter(Boolean)
-              .map((part) => `<p>${part.replace(/</g, "&lt;").replace(/>/g, "&gt;")}</p>`)
+              .map((part) => `<p>${part}</p>`)
               .join("");
-            const plain = output.full_description;
+            const content = sanitizeRichText(rawHtml, 12_000);
+            const plain = richTextToPlainText(content);
             const row = await db.transaction(async (tx) => {
               const [latest] = await tx
                 .select({ versionNumber: bookDescriptions.versionNumber })
@@ -182,10 +208,10 @@ export async function POST(
                   userId,
                   versionNumber: (latest?.versionNumber ?? 0) + 1,
                   descriptionType: "ebook",
-                  content: paragraphs,
+                  content,
                   plainTextContent: plain,
                   characterCount: plain.length,
-                  wordCount: plain.split(/\s+/).filter(Boolean).length,
+                  wordCount: countWords(content),
                   status: "draft",
                   createdBy: "ai",
                   generationId,
@@ -210,7 +236,13 @@ export async function POST(
       }
 
       case "keywords": {
-        if (!input.keywordSetId) throw new Error("NotFound");
+        if (!input.keywordSetId) {
+          terminal.value = {
+            message: "Keyword generation requires the keyword set to add ideas to.",
+            status: 400,
+          };
+          return null;
+        }
         const [set] = await db
           .select()
           .from(keywordSets)
@@ -222,7 +254,10 @@ export async function POST(
             ),
           )
           .limit(1);
-        if (!set) throw new Error("NotFound");
+        if (!set) {
+          terminal.value = { message: "That keyword set could not be found.", status: 404 };
+          return null;
+        }
 
         const { system, user } = buildKeywordPrompt({
           project: loaded.project,
@@ -374,4 +409,8 @@ export async function POST(
       }
     }
   });
+
+  return terminal.value
+    ? generationFailure(terminal.value.message, terminal.value.status)
+    : response;
 }

@@ -119,11 +119,26 @@ export interface ReadinessIssue {
   href: string;
 }
 
-/** The next most useful step, in journey order. */
+/**
+ * The next most useful step, in journey order.
+ *
+ * An open blocking manuscript finding pre-empts every publishing task,
+ * format selection included — it is deterministic and must be resolved
+ * before anything downstream is worth doing. AI-only warnings never
+ * reach here as a blocker: the AI output schema forbids
+ * `severity: "blocking"` on findings the AI itself produced.
+ */
 export function nextPublishingAction(
   state: PublishingProgressState,
   base: string,
+  options: { blockingFindingsCount?: number } = {},
 ): { label: string; href: string } {
+  if ((options.blockingFindingsCount ?? 0) > 0) {
+    return {
+      label: "Resolve blocking manuscript issues",
+      href: `${base}/manuscript/findings`,
+    };
+  }
   if (!state.formatSelected)
     return { label: "Select your publishing formats", href: `${base}/publishing` };
   if (!state.finalExportSelected)

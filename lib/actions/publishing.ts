@@ -209,7 +209,9 @@ export async function updateProfileAction(input: unknown): Promise<ActionResult>
 // Metadata
 // ---------------------------------------------------------------------------
 
-export async function saveMetadataAction(input: unknown): Promise<ActionResult> {
+export async function saveMetadataAction(
+  input: unknown,
+): Promise<ActionResult<{ updatedAt: string }>> {
   const userId = await getCurrentUserId();
   if (!userId) return failure(SIGN_IN);
   const parsed = saveMetadataSchema.safeParse(input);
@@ -276,7 +278,10 @@ export async function saveMetadataAction(input: unknown): Promise<ActionResult> 
     await syncProjectProgress(projectId, userId);
     revalidatePath(publishingPath(projectId, "/metadata"));
     revalidatePath(publishingPath(projectId));
-    return success(undefined);
+    // The fresh token lets the form update its own concurrency check
+    // immediately, so a second save in the same session is not rejected
+    // as though another tab had changed the row.
+    return success({ updatedAt: values.updatedAt.toISOString() });
   } catch (error) {
     logSafely("publishing.metadata", error);
     return failure(GENERIC_ERROR);

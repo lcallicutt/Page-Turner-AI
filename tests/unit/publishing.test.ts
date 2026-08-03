@@ -19,6 +19,7 @@ import {
   checklistForFormats,
 } from "@/lib/publishing/checklist-definitions";
 import { REQUIREMENT_SEEDS } from "@/lib/publishing/requirements/requirement-seeds";
+import { reviewSeveritySchema } from "@/lib/ai/schemas/review";
 
 const allDone: PublishingProgressState = Object.fromEntries(
   Object.keys(EMPTY_PUBLISHING_PROGRESS).map((key) => [key, true]),
@@ -70,6 +71,40 @@ describe("publishing readiness model", () => {
     expect(
       nextPublishingAction({ ...EMPTY_PUBLISHING_PROGRESS, formatSelected: true }, "/p").label,
     ).toMatch(/export/i);
+  });
+
+  it("an open blocking manuscript finding pre-empts every downstream publishing task", () => {
+    const fullyPrepared: PublishingProgressState = { ...allDone, listingVerified: false };
+    // With no blocker, the everyday journey resumes as normal.
+    expect(nextPublishingAction(fullyPrepared, "/p").label).toMatch(/listing/i);
+
+    // A blocker takes priority over keywords, pricing, checklist, and
+    // upload steps — over every downstream publishing task.
+    expect(
+      nextPublishingAction(EMPTY_PUBLISHING_PROGRESS, "/p", { blockingFindingsCount: 1 }).href,
+    ).toMatch(/manuscript\/findings/);
+    expect(
+      nextPublishingAction(
+        { ...EMPTY_PUBLISHING_PROGRESS, formatSelected: true, finalExportSelected: true },
+        "/p",
+        { blockingFindingsCount: 2 },
+      ).href,
+    ).toMatch(/manuscript\/findings/);
+    expect(
+      nextPublishingAction(fullyPrepared, "/p", { blockingFindingsCount: 1 }).href,
+    ).toMatch(/manuscript\/findings/);
+
+    // Explicitly zero, or omitted, never interrupts the ordinary journey.
+    expect(
+      nextPublishingAction(EMPTY_PUBLISHING_PROGRESS, "/p", { blockingFindingsCount: 0 }).label,
+    ).toMatch(/format/i);
+  });
+
+  it("AI-authored findings can never carry blocking severity — only a deterministic check can", () => {
+    // This is what structurally guarantees "AI warnings never block
+    // upload": the AI output schema simply has no way to say "blocking".
+    expect(reviewSeveritySchema.safeParse("blocking").success).toBe(false);
+    expect(reviewSeveritySchema.options).toEqual(["info", "low", "medium", "high"]);
   });
 });
 

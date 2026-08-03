@@ -246,6 +246,8 @@ export async function derivePublishingState(
   issues: ReadinessIssue[];
   readyForUpload: boolean;
   publishedVerified: boolean;
+  /** Open blocking manuscript findings — always computed, on every call path. */
+  blockingFindingsCount: number;
 }> {
   const profile = await findPublishingProfile(projectId, userId);
   if (!profile) {
@@ -255,6 +257,7 @@ export async function derivePublishingState(
       issues: [],
       readyForUpload: false,
       publishedVerified: false,
+      blockingFindingsCount: 0,
     };
   }
 
@@ -315,15 +318,17 @@ export async function derivePublishingState(
     )
     .limit(1);
 
-  const printFormats = profile.formats.filter(
-    (format) => format === "paperback" || format === "hardcover",
-  );
+  // Hardcover is future support with no ISBN workflow or checklist items
+  // of its own yet — it must never create an ISBN requirement nothing can
+  // satisfy. Only paperback has a real ISBN decision UI.
+  const printFormats = profile.formats.filter((format) => format === "paperback");
   const decisions = await db
     .select()
     .from(isbnDecisions)
     .where(and(eq(isbnDecisions.projectId, projectId), eq(isbnDecisions.userId, userId)));
-  // Every selected print format needs a real decision. Ebook-only books
-  // count as decided by default: no decision is required of them.
+  // Every selected print format needs a real decision. Ebook-only (and
+  // hardcover-only) books count as decided by default: no decision is
+  // required of them.
   const isbnDecided =
     printFormats.length === 0
       ? profile.formats.length > 0
@@ -333,10 +338,13 @@ export async function derivePublishingState(
           ),
         );
 
-  // Required checklist items for the selected formats. Skipped never
-  // counts; conditional items count unless the author marked them
-  // in-progress/blocked (their condition may simply not apply).
-  const checklistItems = await db
+  // Required checklist items for the *currently selected* formats only —
+  // deselecting a format must not leave its historical required items
+  // blocking completion forever. Completed rows for a deselected format
+  // are preserved in the database (seeding is additive, never deletes),
+  // so re-selecting it makes them applicable again with their prior
+  // status intact. Shared ("all") items are always applicable.
+  const allChecklistItems = await db
     .select()
     .from(publishingChecklistItems)
     .where(
@@ -345,6 +353,10 @@ export async function derivePublishingState(
         eq(publishingChecklistItems.userId, userId),
       ),
     );
+  const checklistItems = allChecklistItems.filter(
+    (item) =>
+      item.format === "all" || profile.formats.includes(item.format as PublishingFormat),
+  );
   const requiredItems = checklistItems.filter((item) => item.requiredLevel === "required");
   const checklistComplete =
     checklistItems.length > 0 &&
@@ -412,6 +424,17 @@ export async function derivePublishingState(
     authorCentralComplete,
   };
 
+  // Blocking manuscript findings gate `readyForUpload` on every call path,
+  // including the frequent progress sync (`withIssues: false`). This is a
+  // cheap count query — no manuscript assembly — so it always runs; only
+  // the AI-output schema forbids `severity: "blocking"` on findings the AI
+  // itself produced (Phase 5), so this can never be tripped by AI output
+  // alone.
+  const manuscript = await findManuscript(projectId, userId);
+  const blockingFindingsCount = manuscript
+    ? (await countFindings(manuscript.id, userId)).blocking
+    : 0;
+
   // Warnings, from stored facts. None of these block the workspace.
   // Skipped for the frequent progress sync (`withIssues: false`), because
   // the staleness check assembles the manuscript and progress needs only
@@ -433,7 +456,6 @@ export async function derivePublishingState(
       });
     }
 
-    const manuscript = await findManuscript(projectId, userId);
     if (manuscript && selectedExport?.manuscriptChecksum) {
       const assembled = await assembleManuscript(projectId, userId);
       if (
@@ -447,15 +469,12 @@ export async function derivePublishingState(
         });
       }
     }
-    if (manuscript) {
-      const findings = await countFindings(manuscript.id, userId);
-      if (findings.blocking > 0) {
-        issues.push({
-          severity: "blocking",
-          message: `${findings.blocking} blocking manuscript issue${findings.blocking === 1 ? "" : "s"} remain open.`,
-          href: `${base}/manuscript/findings`,
-        });
-      }
+    if (blockingFindingsCount > 0) {
+      issues.push({
+        severity: "blocking",
+        message: `${blockingFindingsCount} blocking manuscript issue${blockingFindingsCount === 1 ? "" : "s"} remain open.`,
+        href: `${base}/manuscript/findings`,
+      });
     }
     if (!state.metadataComplete) {
       issues.push({
@@ -479,7 +498,8 @@ export async function derivePublishingState(
     issues,
     readyForUpload:
       isReadyForUpload(state, { printSelected: printFormats.length > 0 }) &&
-      !issues.some((issue) => issue.severity === "blocking"),
+      blockingFindingsCount === 0,
     publishedVerified: isPublishedAndVerified(state),
+    blockingFindingsCount,
   };
 }

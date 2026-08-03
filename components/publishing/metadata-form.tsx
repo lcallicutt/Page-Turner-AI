@@ -93,6 +93,11 @@ export function MetadataForm({
       setError(result.error);
       return;
     }
+    // Adopt the server's fresh token immediately: without this, a second
+    // save in the same session would compare against the stale token this
+    // form loaded on mount and be rejected as "saved elsewhere" even
+    // though nothing else touched the row.
+    setState((current) => ({ ...current, baseUpdatedAt: result.data.updatedAt }));
     setDirty(false);
     setSaved(true);
     router.refresh();
