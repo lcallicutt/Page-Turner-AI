@@ -179,6 +179,7 @@ export async function getUsageBreakdown(
     planning: 0,
     review: 0,
     publishing: 0,
+    launch: 0,
   };
   for (const row of rows) {
     breakdown[generationWeight(row.kind)] += row.count;

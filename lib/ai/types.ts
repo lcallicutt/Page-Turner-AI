@@ -39,6 +39,19 @@ export const GENERATION_KINDS = [
   "category-directions",
   "metadata-review",
   "readiness-summary",
+  // Phase 7: launch planning and marketing.
+  "launch-strategy",
+  "launch-email-campaign",
+  "launch-email-message",
+  "launch-email-revision",
+  "launch-subject-lines",
+  "launch-social-campaign",
+  "launch-social-post",
+  "launch-platform-adaptation",
+  "launch-cover-reveal",
+  "launch-outreach",
+  "launch-review-request",
+  "launch-retrospective",
 ] as const;
 
 export type GenerationKind = (typeof GENERATION_KINDS)[number];
@@ -84,6 +97,19 @@ export const GENERATION_WEIGHTS = {
   titles: "planning",
   outline: "planning",
   "outline-chapter": "planning",
+  // Launch tools are their own bucket on the usage page.
+  "launch-strategy": "launch",
+  "launch-email-campaign": "launch",
+  "launch-email-message": "launch",
+  "launch-email-revision": "launch",
+  "launch-subject-lines": "launch",
+  "launch-social-campaign": "launch",
+  "launch-social-post": "launch",
+  "launch-platform-adaptation": "launch",
+  "launch-cover-reveal": "launch",
+  "launch-outreach": "launch",
+  "launch-review-request": "launch",
+  "launch-retrospective": "launch",
 } as const satisfies Record<GenerationKind, string>;
 
 export type GenerationWeight = (typeof GENERATION_WEIGHTS)[GenerationKind];
