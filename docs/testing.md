@@ -278,3 +278,41 @@ Clerk's `auth()` mocked to a fixture user, `AI_PROVIDER=mock`). Also
 no-row render; the form adopting a fresh concurrency token after save).
 Every fix was break-tested: each regression test was confirmed to fail
 when its corresponding defect was temporarily reintroduced.
+
+## Phase 7 suites
+
+`tests/unit/launch.test.ts` (48 tests: weights sum to 100,
+applicable-weight rescaling for email-only/social-only/minimal
+journeys, ready-to-launch rules, next-action blocker priority, template
+gating per launch type, deterministic time-zone due dates,
+review-request and subject-line checks, seven-email and 30-prompt
+template honesty, launch mock fixtures validating against their Zod
+schemas with no fabricated momentum, progress clamping).
+`tests/integration/launch.integration.test.ts` (profile idempotency and
+ownership, exact 30-day due dates from the launch date and zone,
+duplicate-prevention, plan switching that preserves completed work and
+reversibly outdates removed tasks, email-only completion without social
+tasks, skipped-required behavior, blocking-finding gating on every call
+path, derived overdue, the final 10 points — real PostgreSQL).
+`tests/integration/launch-actions-and-ai-route.integration.test.ts`
+(strategy concurrency-token lifecycle, unsafe-URL rejection, seeded
+seven-email campaigns, versioned sanitized saves, **adversarial AI
+output sanitized by the same shared allow-list**, AI drafts persisting
+unapproved, deterministic subject-line flags on AI options, genuinely
+platform-distinct social drafts, honest-review flags plus the honesty
+acknowledgment gate, manual-only metrics, the retrospective refusing to
+summarize nothing, cross-user denial — real Postgres, Clerk mocked,
+`AI_PROVIDER=mock`). `tests/e2e/launch.spec.ts` (all 17 launch routes
+and 3 resource routes redirect signed-out visitors; the AI endpoint
+refuses every tool without leaking).
+
+Break-tested (defect reintroduced, guarding test confirmed failing,
+change reverted): irrelevant channel tasks blocking completion, skipped
+required tasks counting complete, AI drafts auto-approved, timeline
+duplication, completed tasks lost in regeneration, positive-review
+wording unflagged, client-supplied completion trusted (clamp removed),
+concurrency token not refreshed, AI HTML bypassing the sanitizer,
+cross-user campaign access, 100% before journey completion, and
+next-action ignoring blocking findings. The applicability fixture in
+the integration suite re-implements the channel filter independently so
+a broken production filter cannot pass self-consistently.

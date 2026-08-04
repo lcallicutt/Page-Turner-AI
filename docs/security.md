@@ -258,3 +258,24 @@ gitignored (except the example), and `lib/env.ts` validates configuration
 while reporting variable **names** only — never values. Only
 `NEXT_PUBLIC_`-prefixed variables reach the browser, and none of them is a
 secret.
+
+## Launch boundaries (Phase 7)
+
+- No social-platform, email-provider, Amazon, Whop, or Stripe
+  credentials are stored anywhere; no sending, posting, retailer, or
+  payment integration exists.
+- Launch URLs (sales/checkout/retailer/evidence/destination) reuse the
+  https-only, credential-free `externalUrlSchema` and are never fetched
+  server-side.
+- Every launch table carries `user_id` ownership predicates; foreign
+  records 404 identically to missing ones; campaign/message/post/
+  contact child-resources are re-checked on every mutation.
+- Email HTML — manual and AI alike — passes the shared allow-list
+  sanitizer; social captions and outreach bodies are stripped to plain
+  text.
+- Contacts are author-entered with a recorded consent basis; contact
+  identity never enters AI prompts, activity summaries, or launch
+  events.
+- Completion, readiness, launch status, and metrics are derived or
+  author-recorded server-side; client totals and AI output can change
+  none of them. Metrics are always labeled manual entries.

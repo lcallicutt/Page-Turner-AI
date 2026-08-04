@@ -169,3 +169,28 @@ Central 1%). Three concepts stay separate — preparation progress,
 ready-for-upload, and published-and-verified — and all are derived from
 stored rows by `derivePublishingState`. See
 `docs/phase-6-publishing-prep.md`.
+
+## Launch preparation progress (the final 10 points)
+
+Phase 7 consumes `LAUNCH_POINTS`. `deriveLaunchState`
+(lib/launch/launch-service.ts) produces a completion fraction over the
+**selected journey only**: thirteen weighted components summing to 100
+(strategy 8, timeline 10, checklist init 5, book/listing 10, assets 12,
+email 15, social 15, outreach 8, reviews 5, launch day 5, post-launch
+4, results 1, retrospective 2 — `lib/launch/readiness.ts`). Components
+for unselected channels leave both the numerator and the denominator,
+so:
+
+- an evergreen launch never requires countdown posts;
+- a same-day launch never requires a 30-day timeline;
+- an email-only launch is never blocked by missing social content, and
+  vice versa;
+- a minimal launch still completes the essential listing, launch-day,
+  and follow-up tasks;
+- a skipped required task never counts as complete.
+
+**The project reaches 100 exactly when the author's selected launch
+journey is complete** — derived server-side by `syncProjectProgress`
+(which reuses the already-derived publishing state), clamped like every
+other input, and never accepted from a client or from AI. Full model:
+docs/launch-readiness.md.
