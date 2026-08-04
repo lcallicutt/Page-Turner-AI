@@ -209,7 +209,12 @@ describeIfDb("timeline initialization against a real database", () => {
 });
 
 describeIfDb("launch readiness against a real database", () => {
-  /** Complete every applicable required task for the selected channels. */
+  /**
+   * Complete every applicable required task for the selected channels.
+   * Applicability is re-implemented here on purpose — independent of the
+   * production `taskIsApplicable` — so a broken channel filter in the
+   * service shows up as a failing assertion, not a self-consistent pass.
+   */
   async function completeRequired(
     projectId: string,
     channels: string[],
@@ -221,7 +226,8 @@ describeIfDb("launch readiness against a real database", () => {
       .where(eq(schema.launchTasks.projectId, projectId));
     for (const task of tasks) {
       if (task.requiredLevel !== "required") continue;
-      if (!taskIsApplicable(task, channels)) continue;
+      if (task.outdatedTemplate === 1) continue;
+      if (task.channel !== "all" && !channels.includes(task.channel)) continue;
       if (task.templateKey && except.includes(task.templateKey)) continue;
       await db!
         .update(schema.launchTasks)
