@@ -16,6 +16,8 @@ import {
   type LaunchTask,
 } from "@/db/schema";
 import { findOwnedProject } from "@/lib/db/projects";
+import { findManuscript } from "@/lib/db/manuscript";
+import { countFindings } from "@/lib/manuscript/findings-service";
 import { derivePublishingState } from "@/lib/publishing/publishing-service";
 import {
   LAUNCH_MILESTONE_DEFINITIONS,
@@ -351,11 +353,22 @@ export async function deriveLaunchState(
     listingVerified: publishing.state.listingVerified,
   };
 
+  // The publishing derivation short-circuits (blocking count 0) when no
+  // publishing profile exists yet — but a blocking manuscript finding must
+  // gate the launch regardless, so count it directly in that case.
+  let blockingFindingsCount = publishing.blockingFindingsCount;
+  if (!publishing.profile) {
+    const manuscript = await findManuscript(projectId, userId);
+    blockingFindingsCount = manuscript
+      ? (await countFindings(manuscript.id, userId)).blocking
+      : 0;
+  }
+
   const profile = await findLaunchProfile(projectId, userId);
   if (!profile) {
     return {
       ...EMPTY_DERIVED,
-      blockingFindingsCount: publishing.blockingFindingsCount,
+      blockingFindingsCount: blockingFindingsCount,
       publishing: publishingFacts,
     };
   }
@@ -480,17 +493,17 @@ export async function deriveLaunchState(
 
   const readyToLaunch = isReadyToLaunch({
     state,
-    blockingFindingsCount: publishing.blockingFindingsCount,
+    blockingFindingsCount: blockingFindingsCount,
     primaryLinkPresent,
     launchDateOrEvergreen,
   });
 
   const issues: LaunchIssue[] = [];
   if (options.withIssues !== false) {
-    if (publishing.blockingFindingsCount > 0) {
+    if (blockingFindingsCount > 0) {
       issues.push({
         severity: "blocking",
-        message: `${publishing.blockingFindingsCount} blocking manuscript issue${publishing.blockingFindingsCount === 1 ? "" : "s"} remain open.`,
+        message: `${blockingFindingsCount} blocking manuscript issue${blockingFindingsCount === 1 ? "" : "s"} remain open.`,
         href: `${base}/manuscript/findings`,
       });
     }
@@ -574,7 +587,7 @@ export async function deriveLaunchState(
     completion: calculateLaunchCompletion(state),
     readyToLaunch,
     issues,
-    blockingFindingsCount: publishing.blockingFindingsCount,
+    blockingFindingsCount: blockingFindingsCount,
     taskCounts: {
       total: tasks.length,
       applicable: applicable.length,

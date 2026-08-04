@@ -458,7 +458,7 @@ const MOCK_LAUNCH_OUTREACH = {
   body: "[Mock] A personal invitation that names the real relationship: [AUTHOR: how you know them].\n\n[Mock] What joining involves, plainly, and that an honest review — whatever it says — is the only ask.",
   follow_up: "[Mock] One gentle follow-up a week later, easy to decline.",
   ethical_notes: [
-    "[Mock] The ask is for honest feedback only; nothing is offered in exchange for a positive review.",
+    "[Mock] The ask is for honest feedback only; nothing is offered in exchange for favorable coverage.",
   ],
   assumptions: ["[Mock] Assumed the recipient already knows the author."],
 };
