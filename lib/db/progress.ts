@@ -6,6 +6,8 @@ import { findOwnedProjectWithPlan } from "@/lib/db/projects";
 import { findAcceptedPositioning } from "@/lib/db/ai";
 import { findManuscript, listChapterSummaries } from "@/lib/db/manuscript";
 import { calculateEditingState } from "@/lib/manuscript/editing-progress";
+import { derivePublishingState } from "@/lib/publishing/publishing-service";
+import { calculatePublishingCompletion } from "@/lib/publishing/readiness";
 import { calculateManuscriptStats, calculateWritingCompletion } from "@/lib/manuscript/stats";
 import {
   calculateEditingCompletion,
@@ -53,12 +55,20 @@ export async function syncProjectProgress(
     );
   }
 
+  // Publishing progress, like everything else, is re-derived from rows.
+  // Issues are skipped here: the sync needs the flags, not the warnings.
+  const publishing = await derivePublishingState(projectId, userId, {
+    withIssues: false,
+  });
+  const publishingCompletion = calculatePublishingCompletion(publishing.state);
+
   const ai: AiProgressState = {
     positioningAccepted: accepted !== null,
     titleSelected: Boolean(loaded.project.selectedTitle),
     outlineStatus: loaded.project.outlineStatus,
     writingCompletion,
     editingCompletion,
+    publishingCompletion,
   };
 
   const planningProgress = calculatePlanningProgress(loaded.plan, loaded.chapters);

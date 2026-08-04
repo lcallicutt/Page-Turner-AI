@@ -180,6 +180,135 @@ const MOCK_DIGEST = {
   tone_notes: "[Mock] Second person, direct, practical.",
 };
 
+/**
+ * Mock publishing fixtures.
+ *
+ * Every one is deliberately free of the things the real prompts forbid:
+ * no invented credential, review, award, search volume, category id, or
+ * royalty promise. The credibility statement is empty with a warning —
+ * so every test exercises the path where nothing was provided and
+ * nothing was invented.
+ */
+const MOCK_DESCRIPTION = {
+  headline: "[Mock] Run your first team without guessing.",
+  hook: "[Mock] The promotion came with a team, a calendar full of meetings, and no script for any of it.",
+  problem: "[Mock] New managers avoid the feedback conversation until it becomes a crisis.",
+  promise:
+    "[Mock] This book hands you the exact words for the conversations nobody trains you for.",
+  benefits: [
+    "[Mock] Open a feedback conversation without damaging the relationship.",
+    "[Mock] Run a one-to-one that people stop cancelling.",
+    "[Mock] Delegate without hovering.",
+  ],
+  audience: "[Mock] First-time managers in their first two years of leading a team.",
+  credibility_statement: "",
+  call_to_action: "[Mock] Start with chapter one before your next one-to-one.",
+  full_description:
+    "[Mock] The promotion came with a team and no script.\n\n[Mock] This book hands you the exact words for the conversations nobody trains you for, so you can run your first team without guessing.\n\n[Mock] Start with chapter one before your next one-to-one.",
+  assumptions: ["[Mock] Assumed a professional, warm tone as none was specified."],
+  unsupported_claim_warnings: [
+    "[Mock] No author credentials were provided, so the description makes no credibility claims. Add your own if you have them.",
+  ],
+};
+
+const MOCK_KEYWORDS = {
+  keyword_candidates: [
+    {
+      phrase: "[mock] first time manager guide",
+      intent: "audience-focused",
+      rationale: "[Mock] Names the reader in their own words.",
+      specificity: 70,
+      relevance: 90,
+      risk_flag: "",
+    },
+    {
+      phrase: "[mock] how to give feedback to employees",
+      intent: "problem-aware",
+      rationale: "[Mock] The book's core problem, phrased as a search.",
+      specificity: 75,
+      relevance: 85,
+      risk_flag: "",
+    },
+    {
+      phrase: "[mock] radical candor",
+      intent: "topic-focused",
+      rationale: "[Mock] Adjacent topic readers search for.",
+      specificity: 60,
+      relevance: 50,
+      risk_flag:
+        "[Mock] This is another book's title — using it as a keyword risks policy problems.",
+    },
+    {
+      phrase: "[mock] one on one meeting template",
+      intent: "use-case-focused",
+      rationale: "[Mock] A concrete artifact the book provides.",
+      specificity: 85,
+      relevance: 70,
+      risk_flag: "",
+    },
+    {
+      phrase: "[mock] new manager first 90 days",
+      intent: "long-tail",
+      rationale: "[Mock] Specific phase the reader is in.",
+      specificity: 80,
+      relevance: 80,
+      risk_flag: "",
+    },
+  ],
+  keyword_groups: [
+    {
+      group: "[Mock] Problem-aware",
+      phrases: ["[mock] how to give feedback to employees"],
+    },
+    {
+      group: "[Mock] Audience-focused",
+      phrases: ["[mock] first time manager guide", "[mock] new manager first 90 days"],
+    },
+  ],
+  reader_intents: ["[Mock] Fix a feedback problem", "[Mock] Prepare for a new role"],
+  excluded_terms: [
+    {
+      phrase: "[mock] leadership",
+      reason: "[Mock] Too broad to signal anything about this book.",
+    },
+  ],
+  assumptions: ["[Mock] Assumed the amazon.com marketplace."],
+  risk_flags: ["[Mock] One candidate names another book and needs your judgment."],
+};
+
+const MOCK_CATEGORY_DIRECTIONS = {
+  thematic_directions: [
+    "[Mock] Shelves for new-manager and first-leadership-role guidance — verify what this tree is called inside KDP today.",
+    "[Mock] Business communication and feedback shelves.",
+  ],
+  audience_directions: ["[Mock] Categories aimed at early-career professionals."],
+  problem_directions: ["[Mock] Workplace-conversation and difficult-conversation shelves."],
+  outcome_directions: ["[Mock] Team-effectiveness and management-skills shelves."],
+  comparable_title_notes: [
+    "[Mock] Find three books your reader already owns and note the categories their listings show today.",
+  ],
+  verification_required: true,
+};
+
+const MOCK_METADATA_REVIEW = {
+  issues: [
+    {
+      field: "subtitle",
+      concern: "[Mock] The publishing subtitle differs from the manuscript subtitle.",
+      severity: "info",
+    },
+  ],
+  assumptions: ["[Mock] Compared only the fields provided."],
+};
+
+const MOCK_READINESS_SUMMARY = {
+  strengths: ["[Mock] A final export is selected and metadata is complete."],
+  missing_items: ["[Mock] No keyword set has been marked selected yet."],
+  warnings: ["[Mock] The selected export predates the latest manuscript change."],
+  recommended_next_actions: ["[Mock] Select your final keywords, then review pricing."],
+  assumptions: ["[Mock] Based only on the completion flags provided."],
+};
+
 const MOCK_OUTPUTS: Record<GenerationKind, unknown> = {
   positioning: MOCK_POSITIONING,
   titles: MOCK_TITLES,
@@ -202,6 +331,12 @@ const MOCK_OUTPUTS: Record<GenerationKind, unknown> = {
   "grammar-improvement": MOCK_EDIT,
   "manuscript-review": MOCK_REVIEW,
   "chapter-digest": MOCK_DIGEST,
+  "book-description-generation": MOCK_DESCRIPTION,
+  "book-description-revision": MOCK_DESCRIPTION,
+  "keyword-ideation": MOCK_KEYWORDS,
+  "category-directions": MOCK_CATEGORY_DIRECTIONS,
+  "metadata-review": MOCK_METADATA_REVIEW,
+  "readiness-summary": MOCK_READINESS_SUMMARY,
 };
 
 export function createMockProvider(): AiProvider {

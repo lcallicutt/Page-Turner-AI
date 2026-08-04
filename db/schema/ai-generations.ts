@@ -39,6 +39,13 @@ export const generationKindEnum = pgEnum("generation_kind", [
   // pass reads instead of the whole book.
   "manuscript-review",
   "chapter-digest",
+  // Phase 6: publishing preparation.
+  "book-description-generation",
+  "book-description-revision",
+  "keyword-ideation",
+  "category-directions",
+  "metadata-review",
+  "readiness-summary",
 ]);
 
 export const generationStatusEnum = pgEnum("generation_status", [
