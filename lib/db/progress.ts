@@ -8,6 +8,7 @@ import { findManuscript, listChapterSummaries } from "@/lib/db/manuscript";
 import { calculateEditingState } from "@/lib/manuscript/editing-progress";
 import { derivePublishingState } from "@/lib/publishing/publishing-service";
 import { calculatePublishingCompletion } from "@/lib/publishing/readiness";
+import { deriveLaunchState } from "@/lib/launch/launch-service";
 import { calculateManuscriptStats, calculateWritingCompletion } from "@/lib/manuscript/stats";
 import {
   calculateEditingCompletion,
@@ -62,6 +63,13 @@ export async function syncProjectProgress(
   });
   const publishingCompletion = calculatePublishingCompletion(publishing.state);
 
+  // Launch progress reuses the already-derived publishing state so the
+  // sync never queries the same rows twice.
+  const launch = await deriveLaunchState(projectId, userId, {
+    withIssues: false,
+    publishing,
+  });
+
   const ai: AiProgressState = {
     positioningAccepted: accepted !== null,
     titleSelected: Boolean(loaded.project.selectedTitle),
@@ -69,6 +77,7 @@ export async function syncProjectProgress(
     writingCompletion,
     editingCompletion,
     publishingCompletion,
+    launchCompletion: launch.completion,
   };
 
   const planningProgress = calculatePlanningProgress(loaded.plan, loaded.chapters);
