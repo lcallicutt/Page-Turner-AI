@@ -77,7 +77,28 @@ type ActivityType =
   | "corrections_recorded"
   | "listing_live"
   | "listing_verified"
-  | "author_central_completed";
+  | "author_central_completed"
+  | "launch_planning_started"
+  | "launch_strategy_selected"
+  | "launch_date_set"
+  | "launch_timeline_generated"
+  | "launch_task_completed"
+  | "launch_milestone_completed"
+  | "launch_asset_approved"
+  | "email_campaign_created"
+  | "email_message_approved"
+  | "social_campaign_created"
+  | "social_post_approved"
+  | "cover_reveal_prepared"
+  | "launch_team_started"
+  | "launch_outreach_prepared"
+  | "review_workflow_approved"
+  | "launch_started"
+  | "launch_day_completed"
+  | "launch_results_recorded"
+  | "launch_completed"
+  | "launch_retrospective_completed"
+  | "project_journey_completed";
 
 /**
  * Record a milestone. Descriptions carry titles and counts only — never

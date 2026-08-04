@@ -46,6 +46,19 @@ export const generationKindEnum = pgEnum("generation_kind", [
   "category-directions",
   "metadata-review",
   "readiness-summary",
+  // Phase 7: launch planning and marketing.
+  "launch-strategy",
+  "launch-email-campaign",
+  "launch-email-message",
+  "launch-email-revision",
+  "launch-subject-lines",
+  "launch-social-campaign",
+  "launch-social-post",
+  "launch-platform-adaptation",
+  "launch-cover-reveal",
+  "launch-outreach",
+  "launch-review-request",
+  "launch-retrospective",
 ]);
 
 export const generationStatusEnum = pgEnum("generation_status", [
