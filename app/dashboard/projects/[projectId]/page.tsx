@@ -19,6 +19,8 @@ import {
   nextPublishingAction,
 } from "@/lib/publishing/readiness";
 import { countFindings } from "@/lib/manuscript/findings-service";
+import { deriveLaunchState } from "@/lib/launch/launch-service";
+import { nextLaunchAction } from "@/lib/launch/readiness";
 import { listExports } from "@/lib/exports/export-service";
 import {
   calculateEditingCompletion,
@@ -96,6 +98,22 @@ export default async function ProjectOverviewPage({
     ? Math.round(calculatePublishingCompletion(publishing.state) * 100)
     : 0;
 
+  // Launch state composes with the publishing derivation already made
+  // above, avoiding a duplicate set of queries.
+  const launch = await deriveLaunchState(projectId, userId, {
+    withIssues: false,
+    ...(publishing ? { publishing } : {}),
+  });
+  const launchPercent = Math.round(launch.completion * 100);
+  const launchNext = launch.profile
+    ? nextLaunchAction(launch.state, `/dashboard/projects/${projectId}`, {
+        blockingFindingsCount: launch.blockingFindingsCount,
+        publishingReadyForUpload: launch.publishing.readyForUpload,
+        bookLive: launch.publishing.bookLive,
+        primaryLinkPresent: Boolean(launch.profile.primarySalesUrl),
+      })
+    : null;
+
   const aiSteps = [
     {
       href: `/dashboard/projects/${projectId}/ai-positioning`,
@@ -129,13 +147,6 @@ export default async function ProjectOverviewPage({
       inProgress: manuscriptStats !== null && manuscriptStats.startedCount > 0,
     },
     {
-      href: `/dashboard/projects/${projectId}/publishing`,
-      title: "Publishing Preparation",
-      done: publishing !== null && publishing.publishedVerified,
-      doneLabel: "Published & verified",
-      inProgress: publishingPercent > 0,
-    },
-    {
       href: `/dashboard/projects/${projectId}/manuscript/review`,
       title: "Editing, Formatting & Export",
       // Complete means the whole stage, not merely that a file exists.
@@ -143,6 +154,20 @@ export default async function ProjectOverviewPage({
       done: editingPercent === 100,
       doneLabel: "Complete",
       inProgress: editingPercent > 0,
+    },
+    {
+      href: `/dashboard/projects/${projectId}/publishing`,
+      title: "Publishing Preparation",
+      done: publishing !== null && publishing.publishedVerified,
+      doneLabel: "Published & verified",
+      inProgress: publishingPercent > 0,
+    },
+    {
+      href: `/dashboard/projects/${projectId}/launch`,
+      title: "Launch Planning",
+      done: launch.completion >= 1,
+      doneLabel: "Complete",
+      inProgress: launch.profile !== null && launch.completion < 1,
     },
   ];
 
@@ -342,6 +367,38 @@ export default async function ProjectOverviewPage({
         </Card>
       ) : null}
 
+      {launch.profile && launchNext ? (
+        <Card>
+          <CardHeader>
+            <CardTitle asChild>
+              <h2 className="text-lg">Launch preparation</h2>
+            </CardTitle>
+            <CardDescription>
+              Status {launch.profile.launchStatus.replace(/_/g, " ")} · {launchPercent}% of your
+              selected launch journey prepared
+              {launch.readyToLaunch ? " · ready to launch" : ""}
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-4">
+            <Progress
+              value={launchPercent}
+              aria-label={`Launch preparation: ${launchPercent} percent complete`}
+            />
+            <div className="flex flex-wrap gap-2">
+              <Button asChild>
+                <Link href={launchNext.href}>
+                  {launchNext.label}
+                  <ArrowRight className="size-4" aria-hidden="true" />
+                </Link>
+              </Button>
+              <Button variant="outline" asChild>
+                <Link href={`/dashboard/projects/${projectId}/launch`}>Open launch</Link>
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      ) : null}
+
       <Card>
         <CardHeader>
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -357,7 +414,8 @@ export default async function ProjectOverviewPage({
           </div>
           <CardDescription>
             Sharpen your positioning, choose a title, build your outline, write the chapters,
-            then edit and export — each tool works from what you&apos;ve already written.
+            edit and export, then prepare publishing and your launch — each step works from what
+            you&apos;ve already written.
           </CardDescription>
         </CardHeader>
         <CardContent>

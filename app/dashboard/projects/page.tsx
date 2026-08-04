@@ -47,8 +47,8 @@ export default async function ProjectsPage({
           <h1 className="text-2xl font-bold tracking-tight">My Books</h1>
           <p className="text-muted-foreground mt-1">
             All of your ebook projects in one place. Each percentage covers the whole journey —
-            planning, writing, editing, and export get you to 85%; publishing and launch are the
-            last 15.
+            planning, writing, editing, and export come first; publishing and launch planning
+            complete the final stretch to 100%.
           </p>
         </div>
         <Button asChild>

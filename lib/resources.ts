@@ -46,7 +46,9 @@ export const resources: ResourceDefinition[] = [
     description:
       "A step-by-step launch checklist covering everything from pre-launch buzz to post-launch follow-through.",
     type: "Checklist",
-    state: "coming_soon",
+    state: "available",
+    href: "/dashboard/resources/ebook-launch-checklist",
+    actionLabel: "Open the launch checklist",
   },
   {
     key: "kdp-publishing-checklist",
@@ -64,7 +66,9 @@ export const resources: ResourceDefinition[] = [
     description:
       "Ready-to-adapt launch email templates for announcing your book — from first teaser to final call.",
     type: "Swipe file",
-    state: "coming_soon",
+    state: "available",
+    href: "/dashboard/resources/email-launch-swipe-file",
+    actionLabel: "Open the swipe file",
   },
   {
     key: "social-media-launch-pack",
@@ -72,7 +76,9 @@ export const resources: ResourceDefinition[] = [
     description:
       "Post templates and prompts for promoting your book launch across your social channels.",
     type: "Template pack",
-    state: "coming_soon",
+    state: "available",
+    href: "/dashboard/resources/social-media-launch-pack",
+    actionLabel: "Open the launch pack",
   },
 ];
 
