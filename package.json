@@ -15,7 +15,9 @@
     "test:e2e": "playwright test",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
-    "db:studio": "drizzle-kit studio"
+    "db:studio": "drizzle-kit studio",
+    "migrate:legacy": "npx tsx scripts/migrate-legacy-users.ts",
+    "test:whop-sandbox": "npx tsx scripts/whop-sandbox-check.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.115.0",
