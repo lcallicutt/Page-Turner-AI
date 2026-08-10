@@ -24,6 +24,16 @@
    `DATABASE_URL` before (or immediately after) the first deploy, and on
    every deploy that includes new files in `db/migrations/`.
 
+### Commerce (Phase 8)
+
+Set the commerce variables per environment (`docs/environment-variables.md`):
+sandbox Whop credentials in Preview, production credentials in
+Production, separate webhook endpoints/secrets per environment
+(`docs/whop-sandbox.md`). `COMMERCE_GATING` stays `off` until the
+launch step in `docs/production-go-live.md`. The webhook URL to
+configure at Whop is `https://<domain>/api/webhooks/whop`; the health
+probe is `GET /api/health`.
+
 ## Per-deploy checklist
 
 - [ ] `npm run build` passes locally (it is also what Vercel runs)

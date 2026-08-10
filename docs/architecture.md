@@ -156,9 +156,11 @@ client cannot report its own progress. See `docs/progress-model.md`.
   `lib/planning/progress.ts`, documented in docs/launch-architecture.md
   and docs/launch-readiness.md). The product prepares and guides; the
   author sends, posts, and executes — no sending, posting, retailer, or
-  payment integration exists. A future Phase 8 ("Commerce, Entitlements,
-  and Launch Operations") may add a payment provider (e.g. Whop)
-  against the public sales-URL fields launch profiles already store.
+  payment integration exists. Phase 8 added commerce: Whop is the
+  commerce layer behind a provider-neutral entitlement service — the
+  local database is the canonical authorization state, webhooks are
+  verified and idempotent, and no page load ever calls Whop. See
+  docs/commerce-architecture.md.
 - **Export (DOCX, PDF):** delivered in Phase 5. Chapter content is stored
   as a small, strictly-validated HTML subset
   (`lib/manuscript/rich-text.ts`) precisely so an exporter can walk it
