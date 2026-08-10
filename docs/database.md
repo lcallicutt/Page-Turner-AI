@@ -341,7 +341,23 @@ the format-aware checklist, the publishing event timeline, eyes-on
 listing verifications, and Author Central tasks. No column anywhere may
 hold a credential, tax ID, or bank detail.
 
+## Phase 7 — launch planning (migration 0011)
+
+Fourteen tables: `launch_profiles` (one per project), `launch_tasks`
+(timeline + checklist, channel-gated, `outdated_template` instead of
+deletion), `launch_milestones`, `launch_assets`, `email_campaigns` +
+`email_messages` and `social_campaigns` + `social_posts` (versioned
+content with `is_current`/`version_number`/`created_by`/
+`generation_id`), `launch_contacts` + `outreach_messages` (recorded
+consent basis; no scraped or bulk contacts), `review_request_workflows`
+(`honesty_acknowledged`), `launch_metrics` (manual entries only),
+`launch_retrospectives`, and append-only `launch_events`. The migration
+also extends `generation_kind` (twelve launch kinds) and
+`activity_type` (twenty-one launch activities). No column may hold a
+platform credential, email-provider credential, or payment detail. See
+docs/launch-architecture.md.
+
 ## Deliberately deferred
 
-Launch-planning and payment tables arrive in later phases alongside the
-features that use them.
+Payment/commerce tables arrive with a future Commerce phase alongside
+the features that use them.

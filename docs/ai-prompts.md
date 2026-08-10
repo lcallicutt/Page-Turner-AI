@@ -154,3 +154,19 @@ constraint-light on purpose: the provider guarantees the _shape_, rich
 `.describe()` text instructs the model, and business rules (counts, length
 caps) are enforced by our validation layer after parsing. The mock provider
 is validated against the same schemas so drift is caught in tests.
+
+## Launch prompts (Phase 7)
+
+`lib/ai/prompts/launch.ts` defines `LAUNCH_PROMPT_VERSIONS` (twelve
+kinds, all `-v1`): strategy, email campaign/message/revision, subject
+lines, social campaign/post, platform adaptation, cover reveal,
+outreach, review request, retrospective. Same delimiter discipline as
+every other prompt; the launch honesty rules are the product's
+strictest (no invented sales, reviews, rankings, reach, scarcity,
+deadlines, discounts, credentials, or partnerships — missing facts
+become labeled `[AUTHOR: …]` placeholders). Outreach prompts never
+receive a contact's name, email, or handle — at most a contact type and
+the relationship in the author's words. Schemas in
+`lib/ai/schemas/launch.ts` leave no slot for fabricated performance
+data; deterministic checks (`lib/launch/content-checks.ts`) run on top
+of model output for subject lines and review requests.

@@ -149,10 +149,16 @@ client cannot report its own progress. See `docs/progress-model.md`.
   (`book-vision` → `reader-avatar` → `positioning` → `writing-plan` →
   `chapter-plan` → `plan-summary`); Phase 3 added positioning, titles, and
   outline versioning; Phase 4 added the chapter writing studio; Phase 5
-  added editing, formatting, and export. The journey's remaining stages —
-  publishing preparation and launch — are already weighted in
-  `lib/planning/progress.ts`, so adding one means computing its
-  completion rather than renegotiating the whole scale.
+  added editing, formatting, and export; Phase 6 added publishing
+  preparation; Phase 7 added launch planning and marketing — the journey
+  now runs planning → launch and reaches 100 exactly when the author's
+  selected launch journey completes (`lib/launch/`, weighted in
+  `lib/planning/progress.ts`, documented in docs/launch-architecture.md
+  and docs/launch-readiness.md). The product prepares and guides; the
+  author sends, posts, and executes — no sending, posting, retailer, or
+  payment integration exists. A future Phase 8 ("Commerce, Entitlements,
+  and Launch Operations") may add a payment provider (e.g. Whop)
+  against the public sales-URL fields launch profiles already store.
 - **Export (DOCX, PDF):** delivered in Phase 5. Chapter content is stored
   as a small, strictly-validated HTML subset
   (`lib/manuscript/rich-text.ts`) precisely so an exporter can walk it

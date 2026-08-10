@@ -116,3 +116,9 @@ Review and digest generations are weighted `review`, not `chapter`. A
 review reads chapters; it does not write one, and an author looking at
 "Full chapters: 14" when they had drafted four would reasonably conclude
 the accounting was broken.
+
+Launch generations (Phase 7) are weighted `launch` and appear on the
+usage page as "Launch tools". Deterministic timeline generation and
+checklist/readiness calculations never consume AI allowance, and every
+manual launch workflow functions with the allowance exhausted or the
+provider absent.

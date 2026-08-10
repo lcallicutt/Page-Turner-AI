@@ -16,13 +16,12 @@ import { PLANNING_STEPS, type PlanningStepKey } from "./steps";
  *        outline                    15
  *        chapter writing            30
  *        editing and formatting     10
- *        publishing preparation      5   (a later phase)
- *        launch preparation         10   (a later phase)
+ *        publishing preparation      5   (Phase 6)
+ *        launch preparation         10   (Phase 7)
  *
- *    The two unbuilt stages are declared here rather than left implicit,
- *    so the bar never presents an unpublished book as finished: a project
- *    that is written, edited, and exported lands at 85, not 100, which is
- *    the honest number.
+ *    100 is reachable only when the author's *selected* launch journey is
+ *    complete — the launch fraction is computed over the channels and
+ *    tasks that apply to their strategy, never over work they excluded.
  */
 export const PLANNING_SHARE_OF_PROJECT = 0.2;
 
@@ -41,7 +40,7 @@ export const CHAPTER_WRITING_POINTS = 30;
 export const EDITING_POINTS = 10;
 /** Overall points for publishing preparation (Phase 6). */
 export const PUBLISHING_POINTS = 5;
-/** The one remaining unbuilt stage. */
+/** Overall points for launch preparation (Phase 7) — the final 10. */
 export const LAUNCH_POINTS = 10;
 
 /**
@@ -134,6 +133,13 @@ export interface AiProgressState {
    * lib/publishing/readiness.ts documents the weights.
    */
   publishingCompletion?: number;
+  /**
+   * How far the launch journey has come, 0–1. Derived from the launch
+   * profile, tasks, campaigns, metrics, and retrospective rows over the
+   * *selected* journey only — lib/launch/readiness.ts documents the
+   * weights and applicability rules.
+   */
+  launchCompletion?: number;
 }
 
 export const EMPTY_AI_PROGRESS: AiProgressState = {
@@ -143,9 +149,10 @@ export const EMPTY_AI_PROGRESS: AiProgressState = {
   writingCompletion: 0,
   editingCompletion: 0,
   publishingCompletion: 0,
+  launchCompletion: 0,
 };
 
-/** Overall points (0–70) contributed by positioning through publishing. */
+/** Overall points (0–80) contributed by positioning through launch. */
 export function calculateAiPoints(ai: AiProgressState): number {
   const positioning = ai.positioningAccepted ? POSITIONING_POINTS : 0;
   const title = ai.titleSelected ? TITLE_POINTS : 0;
@@ -160,13 +167,15 @@ export function calculateAiPoints(ai: AiProgressState): number {
   const completion = Math.min(Math.max(ai.writingCompletion ?? 0, 0), 1);
   const editing = Math.min(Math.max(ai.editingCompletion ?? 0, 0), 1);
   const publishing = Math.min(Math.max(ai.publishingCompletion ?? 0, 0), 1);
+  const launch = Math.min(Math.max(ai.launchCompletion ?? 0, 0), 1);
   return (
     positioning +
     title +
     outline +
     completion * CHAPTER_WRITING_POINTS +
     editing * EDITING_POINTS +
-    publishing * PUBLISHING_POINTS
+    publishing * PUBLISHING_POINTS +
+    launch * LAUNCH_POINTS
   );
 }
 
