@@ -23,6 +23,20 @@ import type {
  * of the real adapter, and the already-normalized shapes the mock
  * provider persists (data.purchase / data.membership / …).
  */
+
+/** Revive ISO-string date fields on a stored normalized object. */
+function revive<T>(value: T, fields: string[]): T {
+  const record = value as Record<string, unknown>;
+  for (const field of fields) {
+    const current = record[field];
+    if (typeof current === "string") {
+      const date = new Date(current);
+      record[field] = Number.isNaN(date.getTime()) ? null : date;
+    }
+  }
+  return value;
+}
+
 export function renormalizeStoredEvent(
   providerId: CommerceProviderId,
   providerEventId: string,
@@ -51,7 +65,7 @@ export function renormalizeStoredEvent(
         ...base,
         kind: "payment",
         resourceId: data.purchase.providerPaymentId,
-        purchase: data.purchase,
+        purchase: revive(data.purchase, ["purchasedAt", "refundedAt"]),
       };
     }
   }
@@ -72,7 +86,7 @@ export function renormalizeStoredEvent(
         ...base,
         kind: "membership",
         resourceId: data.membership.providerMembershipId,
-        membership: data.membership,
+        membership: revive(data.membership, ["startsAt", "endsAt"]),
       };
     }
   }
@@ -88,7 +102,7 @@ export function renormalizeStoredEvent(
         ...base,
         kind: "refund",
         resourceId: data.refund.providerRefundId,
-        refund: data.refund,
+        refund: revive(data.refund, ["createdAt"]),
       };
     }
   }
@@ -104,7 +118,7 @@ export function renormalizeStoredEvent(
         ...base,
         kind: "dispute",
         resourceId: data.dispute.providerDisputeId,
-        dispute: data.dispute,
+        dispute: revive(data.dispute, ["createdAt"]),
       };
     }
   }

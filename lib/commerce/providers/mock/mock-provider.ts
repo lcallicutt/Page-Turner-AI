@@ -26,6 +26,20 @@ import type { CommerceProvider } from "../types";
 
 export const MOCK_WEBHOOK_SECRET = "mock-webhook-secret";
 
+/** Revive ISO-string date fields back into Date objects after JSON. */
+function reviveDates<T>(value: T | undefined, fields: string[]): T | undefined {
+  if (!value || typeof value !== "object") return value;
+  const record = value as Record<string, unknown>;
+  for (const field of fields) {
+    const current = record[field];
+    if (typeof current === "string") {
+      const date = new Date(current);
+      record[field] = Number.isNaN(date.getTime()) ? null : date;
+    }
+  }
+  return value;
+}
+
 export function mockSign(rawBody: string, secret: string = MOCK_WEBHOOK_SECRET): string {
   return createHash("sha256").update(`${secret}.${rawBody}`).digest("hex");
 }
@@ -111,17 +125,33 @@ export class MockCommerceProvider implements CommerceProvider {
               : ("unknown" as const);
 
     const data = body.data ?? {};
+    // A JSON round-trip turns Date fields into ISO strings; revive them so
+    // the mock hands processors the same shapes the real adapter does.
     const purchase =
-      kind === "payment" ? (data.purchase as NormalizedPurchase | undefined) : undefined;
+      kind === "payment"
+        ? reviveDates(data.purchase as NormalizedPurchase | undefined, [
+            "purchasedAt",
+            "refundedAt",
+          ])
+        : undefined;
     const membership =
-      kind === "membership" ? (data.membership as NormalizedMembership | undefined) : undefined;
+      kind === "membership"
+        ? reviveDates(data.membership as NormalizedMembership | undefined, [
+            "startsAt",
+            "endsAt",
+          ])
+        : undefined;
     const refund =
       kind === "refund"
-        ? (data.refund as NormalizedCommerceEvent["refund"] | undefined)
+        ? reviveDates(data.refund as NormalizedCommerceEvent["refund"] | undefined, [
+            "createdAt",
+          ])
         : undefined;
     const dispute =
       kind === "dispute"
-        ? (data.dispute as NormalizedCommerceEvent["dispute"] | undefined)
+        ? reviveDates(data.dispute as NormalizedCommerceEvent["dispute"] | undefined, [
+            "createdAt",
+          ])
         : undefined;
 
     const resourceId =

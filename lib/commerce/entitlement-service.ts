@@ -233,8 +233,20 @@ export async function recomputeEntitlementsForUser(
     .from(commercePurchases)
     .where(eq(commercePurchases.clerkUserId, clerkUserId));
 
+  const memberships = await db
+    .select()
+    .from(commerceMemberships)
+    .where(eq(commerceMemberships.clerkUserId, clerkUserId));
+
+  // Products referenced by EITHER purchases or memberships — a
+  // membership-only product must be visible here too.
   const productIds = [
-    ...new Set(purchases.map((p) => p.commerceProductId).filter((id): id is string => !!id)),
+    ...new Set(
+      [
+        ...purchases.map((p) => p.commerceProductId),
+        ...memberships.map((m) => m.commerceProductId),
+      ].filter((id): id is string => !!id),
+    ),
   ];
   const products = productIds.length
     ? await db.select().from(commerceProducts).where(inArray(commerceProducts.id, productIds))
@@ -248,10 +260,6 @@ export async function recomputeEntitlementsForUser(
       productById.get(p.commerceProductId)?.grantsEntitlementKey === FOUNDER_ACCESS,
   );
 
-  const memberships = await db
-    .select()
-    .from(commerceMemberships)
-    .where(eq(commerceMemberships.clerkUserId, clerkUserId));
   const creatorMembership = memberships.find((m) => {
     if (m.status !== "active" || !m.commerceProductId) return false;
     const product = productById.get(m.commerceProductId);
@@ -290,8 +298,11 @@ export async function recomputeEntitlementsForUser(
       });
     }
   } else {
-    // A recurring entitlement with no active membership behind it lapses;
-    // access is retained through the paid-through period via ends_at.
+    // A recurring entitlement with no active membership behind it lapses.
+    // Access is retained through the PROVIDER's paid-through period: the
+    // membership row's current ends_at is the truth, so the entitlement's
+    // ends_at is synced to it first (a deactivation can shorten the
+    // period that was recorded at grant time), then expired when past.
     const [creatorRow] = await db
       .select()
       .from(entitlements)
@@ -304,15 +315,33 @@ export async function recomputeEntitlementsForUser(
         ),
       )
       .limit(1);
-    if (creatorRow && (!creatorRow.endsAt || creatorRow.endsAt.getTime() < Date.now())) {
-      await revokeEntitlement({
-        clerkUserId,
-        entitlementKey: CREATOR_ACCESS,
-        status: "expired",
-        actorType: options.actorType,
-        actorId: options.actorId,
-        reason: `recompute: no active membership backs this entitlement (${options.reason})`,
-      });
+    if (creatorRow) {
+      const backing = memberships
+        .filter(
+          (m) =>
+            m.commerceProductId &&
+            productById.get(m.commerceProductId)?.grantsEntitlementKey === CREATOR_ACCESS,
+        )
+        .sort((a, b) => (b.updatedAt?.getTime() ?? 0) - (a.updatedAt?.getTime() ?? 0))[0];
+      const effectiveEnd = backing?.endsAt ?? creatorRow.endsAt;
+      if (!effectiveEnd || effectiveEnd.getTime() < Date.now()) {
+        await revokeEntitlement({
+          clerkUserId,
+          entitlementKey: CREATOR_ACCESS,
+          status: "expired",
+          actorType: options.actorType,
+          actorId: options.actorId,
+          reason: `recompute: no active membership backs this entitlement (${options.reason})`,
+        });
+      } else if (
+        creatorRow.endsAt === null ||
+        creatorRow.endsAt.getTime() !== effectiveEnd.getTime()
+      ) {
+        await db
+          .update(entitlements)
+          .set({ endsAt: effectiveEnd, updatedAt: new Date() })
+          .where(eq(entitlements.id, creatorRow.id));
+      }
     }
   }
 
