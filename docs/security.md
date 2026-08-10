@@ -279,3 +279,31 @@ secret.
 - Completion, readiness, launch status, and metrics are derived or
   author-recorded server-side; client totals and AI output can change
   none of them. Metrics are always labeled manual entries.
+
+## Commerce boundaries (Phase 8)
+
+- The webhook inlet (`/api/webhooks/whop`) verifies the official
+  Standard Webhooks signature over the raw body before any parsing;
+  invalid signatures are 401 with nothing stored and nothing leaked.
+- Event ingestion is idempotent (`(provider, provider_event_id)`
+  unique) and order-independent; entitlement grants upsert on
+  `(user, key)` so no replay pattern can double-grant.
+- Product recognition is by provider product id only — never name,
+  price, or slug.
+- Identity matching is verified-email-only and single-candidate-only;
+  purchase claims run in a transaction with a guarded NULL→id update
+  (one winner under concurrency); claim failures are uniform
+  not-founds that never expose other buyers' data.
+- Access decisions read the local `entitlements` table exclusively;
+  gating is centralized in `requireEntitlement` behind the explicit
+  `COMMERCE_GATING` switch; checkout redirects and query parameters
+  grant nothing.
+- Admin authorization is server-side (`ADMIN_CLERK_USER_IDS`); every
+  admin action requires a reason and writes an append-only audit row.
+- Stored provider data is minimized structurally: webhook payloads are
+  zod-whitelisted before persistence — card metadata, addresses, risk
+  signals, license keys, and secrets never reach the database. Error
+  logging remains name-only.
+- No refund, dispute, or revocation path deletes user content.
+
+Full review: docs/commerce-security.md.

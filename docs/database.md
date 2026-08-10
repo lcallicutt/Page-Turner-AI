@@ -357,7 +357,23 @@ also extends `generation_kind` (twelve launch kinds) and
 platform credential, email-provider credential, or payment detail. See
 docs/launch-architecture.md.
 
-## Deliberately deferred
+## Phase 8 — commerce and entitlements (migration 0012)
 
-Payment/commerce tables arrive with a future Commerce phase alongside
-the features that use them.
+Eleven provider-neutral tables. `commerce_products` — the catalog and
+mapping (`(provider, provider_product_id)` unique, `internal_key`
+unique, `grants_entitlement_key`); recognition is by provider id only.
+`commerce_customers` — buyer identities with normalized email and
+audited match state. `commerce_purchases` — payments, unique on
+`(provider, provider_payment_id)`, replay-safe rank-guarded status.
+`commerce_memberships` — provider membership state (verbatim
+`provider_status` kept for reconciliation). `commerce_events` — the
+idempotency ledger: unique provider event id, SHA-256 payload hash,
+REDACTED payload only (zod-whitelisted fields). `entitlements` — the
+canonical access table, unique on `(clerk_user_id, entitlement_key)`,
+plus the data-driven `entitlement_definitions` catalog.
+`ai_credit_ledger` — append-only additive AI credits.
+`commerce_reconciliation_runs`/`_items` and append-only
+`commerce_audit_events` complete the operational surface. No column
+anywhere may hold an API key, webhook secret, card/bank data, or tax
+data — the webhook schemas strip them before persistence
+(docs/privacy-data-minimization.md). See docs/commerce-architecture.md.

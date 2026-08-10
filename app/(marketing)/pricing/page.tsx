@@ -29,6 +29,7 @@ const included = [
 ];
 
 export default function PricingPage() {
+  const checkoutUrl = process.env.NEXT_PUBLIC_FOUNDER_CHECKOUT_URL;
   return (
     <section className="mx-auto w-full max-w-6xl px-4 py-16 sm:px-6">
       <div className="mx-auto max-w-2xl text-center">
@@ -62,12 +63,26 @@ export default function PricingPage() {
             </ul>
           </CardContent>
           <CardFooter className="flex-col gap-2">
-            <Button size="lg" className="w-full" asChild>
-              <Link href="/sign-up">Get the Founder Bundle</Link>
-            </Button>
-            <p className="text-muted-foreground text-center text-xs">
-              Checkout is coming soon. Create a free account to be ready at launch.
-            </p>
+            {checkoutUrl ? (
+              <>
+                <Button size="lg" className="w-full" asChild>
+                  <a href={checkoutUrl}>Get PageTurner AI — Founder Bundle $47</a>
+                </Button>
+                <p className="text-muted-foreground text-center text-xs">
+                  Secure checkout on Whop. After paying, use the same email here so your
+                  purchase connects to your account.
+                </p>
+              </>
+            ) : (
+              <>
+                <Button size="lg" className="w-full" asChild>
+                  <Link href="/sign-up">Get the Founder Bundle</Link>
+                </Button>
+                <p className="text-muted-foreground text-center text-xs">
+                  Checkout is coming soon. Create a free account to be ready at launch.
+                </p>
+              </>
+            )}
           </CardFooter>
         </Card>
       </div>
