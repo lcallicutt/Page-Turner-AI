@@ -27,7 +27,14 @@ export const metadata: Metadata = {
  * derived server-side from the session and verified commerce records.
  */
 export default async function FounderWelcomePage() {
-  const { userId } = await auth();
+  // Treat any auth failure as signed-out: this page is public, and in
+  // hermetic e2e mode Clerk's middleware context does not exist.
+  let userId: string | null = null;
+  try {
+    ({ userId } = await auth());
+  } catch {
+    userId = null;
+  }
 
   let body: React.ReactNode;
   if (!userId) {

@@ -282,8 +282,13 @@ describeIfDb("commerce pipeline (integration)", () => {
         displayName: null,
       },
     });
-    await deliver("payment.succeeded", { purchase });
-    await deliver("payment.succeeded", { purchase }); // new event id, same payment
+    const first = await deliver("payment.succeeded", { purchase });
+    const second = await deliver("payment.succeeded", { purchase }); // new event id, same payment
+    // Both deliveries process CLEANLY — idempotency by upsert, not by
+    // crashing into the unique constraint (which would strand the
+    // second event as "failed").
+    expect(first.result.status).toBe("processed");
+    expect(second.result.status).toBe("processed");
     const entitlementRows = await db!
       .select()
       .from(schema.entitlements)
@@ -826,6 +831,13 @@ describeIfDb("commerce pipeline (integration)", () => {
         .from(schema.commercePurchases)
         .where(eq(schema.commercePurchases.providerPaymentId, missing.providerPaymentId));
       expect(rows).toHaveLength(1);
+      // No duplicate rows under ANY id either — repeat runs must not
+      // mint new purchases for the same provider customer.
+      const allForCustomer = await db!
+        .select()
+        .from(schema.commercePurchases)
+        .where(eq(schema.commercePurchases.commerceCustomerId, rows[0].commerceCustomerId!));
+      expect(allForCustomer).toHaveLength(1);
       const purchaseItems = await db!
         .select()
         .from(schema.commerceReconciliationItems)

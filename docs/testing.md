@@ -316,3 +316,96 @@ cross-user campaign access, 100% before journey completion, and
 next-action ignoring blocking findings. The applicability fixture in
 the integration suite re-implements the channel filter independently so
 a broken production filter cannot pass self-consistently.
+
+## Phase 8 — commerce and entitlements
+
+`tests/unit/commerce.test.ts` (29): Whop mapper (minor units, email
+normalization, payload-driven status mapping, nine→six membership
+collapse, recurring detection, affiliate-identifier capture), payload
+REDACTION proven by schema parsing (card/address/risk/license fields
+stripped), mock-provider signature enforcement (valid/missing/tampered/
+wrong-secret), commerce env defaults and graceful missing-key behavior,
+admin id parsing, sandbox/production base-URL selection, REAL Standard
+Webhooks HMAC verification against the official SDK (signed envelope
+accepted + normalized, tampered body rejected, unknown types →
+kind:unknown with no payload retained), and stored-event
+renormalization for admin retry.
+
+`tests/integration/commerce.integration.test.ts` (21, real Postgres):
+founder mapping identity, verified payment grants once, duplicate
+deliveries idempotent AND clean (no constraint-crash idempotency),
+distinct redeliveries never double-grant, out-of-order safety (stale
+pending cannot downgrade; membership-before-payment), unknown events
+ignored, unknown products grant nothing (same name/price impostor),
+unmatched buyers stay claimable, unverified emails never match,
+multi-account conflicts park for review, the claim flow (stranger
+denied opaquely, concurrent claims one winner, second claimant denied),
+full refund revokes while the author's project survives, partial refund
+flags for review without revoking, dispute suspend → restore-on-won,
+recurring membership grant/expiry with paid-through sync while Founder
+stays untouched, one-time membership deactivation never revokes,
+provider-neutral entitlement reads, gating on/off with redirect, and
+reconciliation (missing purchase created, entitlement repaired,
+repeatable with zero duplicates under any id).
+
+`tests/integration/commerce-actions-and-route.integration.test.ts`
+(10): the deployed webhook route (signed 200 / invalid 401 storing
+nothing / missing signature 401 / signed garbage 400 / duplicate 200 /
+unknown 200, all without any user session), the claim action
+(signed-out, intruder with opaque error, unverified, verified success),
+admin actions (non-admin refusals incl. reconciliation and event
+listing, reason length enforced, grant/revoke audited with reasons,
+failed-event retry), and the AI allowance (default → entitlement →
+override precedence, additive credits, expired credits ignored, always
+finite).
+
+`tests/e2e/commerce.spec.ts` (18, hermetic): 8 protected commerce/admin
+routes redirect signed-out; the purchase-complete page renders
+signed-out, and `?paid=true&success=true` cannot fake a paid state; the
+pricing page never renders a broken checkout link; the webhook endpoint
+is reachable without a session yet refuses unsigned calls, leaks
+nothing on garbage, and rejects GET; the health endpoint reports
+booleans only (no secret patterns); mobile purchase-complete and
+account-purchases behave at phone width; the purchase-complete primary
+action is keyboard-reachable. Signed-in commerce journeys (Founder user
+entering the app, claim with a live session, admin dashboard as a real
+admin) remain credential-gated alongside the existing Clerk-gated
+specs.
+
+### Phase 8 break tests (all reintroduced → observed failing → reverted)
+
+1. Webhook signature check removed → signature tests fail.
+2. Duplicate-event short-circuit removed → idempotency test fails; and
+   idempotent grant upsert removed → clean-redelivery test fails (the
+   test was strengthened to require processed-status redeliveries, so
+   constraint-crash "idempotency" cannot pass).
+3. Purchase-complete page trusts `?paid=true` → e2e fake-paid test
+   fails.
+4. Claim email-ownership check removed → stranger-claim test fails.
+5. Product recognition falls back to price → unknown-product test
+   fails.
+6. Verified-email requirement removed → unverified-match test fails.
+7. Refund processor deletes the user's projects → content-preservation
+   test fails.
+8. Admin guard removed from the grant action → non-admin test fails.
+9. Entitlement check queries the Whop provider → provider-neutrality
+   test fails.
+10. Commerce env validated eagerly (missing key throws) → graceful
+    -degradation tests fail.
+11. Reconciliation blind-inserts instead of upserting → repeatability
+    test fails (strengthened to count purchases under ANY id).
+12. Founder entitlement treated as expiring (null ends_at = expired) →
+    founder grant test fails.
+13. Every refund treated as full → partial-refund review test fails.
+14. Unknown webhook types claimed as processed → ignored-status test
+    fails.
+15. Signature-rejection response includes the webhook secret → exact
+    -body assertions fail.
+
+### Legacy migration dry-run
+
+`npm run migrate:legacy` (no flags) against a database with users
+prints the candidate list and exits without writing; verified manually
+against the disposable test database during Phase 8 final verification
+(output recorded in the PR). `--confirm` applies grants with audit
+rows.
