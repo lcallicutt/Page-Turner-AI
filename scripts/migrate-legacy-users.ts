@@ -14,7 +14,7 @@
  */
 import { Pool } from "pg";
 import { drizzle } from "drizzle-orm/node-postgres";
-import { eq, inArray } from "drizzle-orm";
+import { inArray } from "drizzle-orm";
 import * as schema from "../db/schema";
 
 const CONFIRM = process.argv.includes("--confirm");
