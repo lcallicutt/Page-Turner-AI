@@ -51,8 +51,9 @@ describe("currentPeriodStart", () => {
 
 describe("reserveUsageSlot", () => {
   it("guards the increment with the limit inside a single UPDATE", async () => {
-    // Queries: user_access limit lookup, insert-if-missing, guarded update.
-    rowQueue = [[[0]], [], [[1]]];
+    // Queries: user_access limit lookup, users clerk-id lookup (empty →
+    // no entitlement/ledger queries), insert-if-missing, guarded update.
+    rowQueue = [[[0]], [], [], [[1]]];
     await reserveUsageSlot(USER_ID);
 
     const update = executed.find((q) => q.sql.toLowerCase().startsWith("update"));
@@ -66,14 +67,14 @@ describe("reserveUsageSlot", () => {
   });
 
   it("throws the usage-limit error when no row was updated", async () => {
-    rowQueue = [[[0]], [], []];
+    rowQueue = [[[0]], [], [], []];
     await expect(reserveUsageSlot(USER_ID)).rejects.toMatchObject({
       code: "usage-limit",
     });
   });
 
   it("prefers a per-user limit override when set", async () => {
-    rowQueue = [[[200]], [], [[1]]];
+    rowQueue = [[[200]], [], [], [[1]]];
     await reserveUsageSlot(USER_ID);
     const update = executed.find((q) => q.sql.toLowerCase().startsWith("update"));
     expect(update!.params).toContain(200);
@@ -92,20 +93,20 @@ describe("releaseUsageSlot", () => {
 
 describe("getUsageSummary", () => {
   it("computes remaining from the stored count", async () => {
-    rowQueue = [[[0]], [[12]]];
+    rowQueue = [[[0]], [], [[12]]];
     const summary = await getUsageSummary(USER_ID);
     expect(summary).toMatchObject({ limit: 50, used: 12, remaining: 38 });
   });
 
   it("treats a missing period row as zero usage", async () => {
-    rowQueue = [[[0]], []];
+    rowQueue = [[[0]], [], []];
     const summary = await getUsageSummary(USER_ID);
     expect(summary.used).toBe(0);
     expect(summary.remaining).toBe(50);
   });
 
   it("floors remaining at zero if the limit was lowered mid-month", async () => {
-    rowQueue = [[[10]], [[30]]];
+    rowQueue = [[[10]], [], [[30]]];
     const summary = await getUsageSummary(USER_ID);
     expect(summary.remaining).toBe(0);
   });

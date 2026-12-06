@@ -47,11 +47,58 @@ const aiEnvSchema = z
     }
   });
 
+/**
+ * Commerce configuration. Lazily validated like the AI schema so builds,
+ * tests, and non-commerce pages never require Whop credentials — the app
+ * runs fine with commerce unconfigured; commerce features fail gracefully
+ * (CommerceError "not-configured") instead of crashing anything public.
+ *
+ * COMMERCE_PROVIDER "mock" powers tests and local development.
+ * WHOP_ENVIRONMENT selects sandbox vs production; the two must use
+ * separate companies, API keys, and webhook secrets (docs/whop-sandbox.md).
+ * Whop credentials are only mandatory when the real provider is selected
+ * AND a commerce operation actually runs.
+ */
+const commerceEnvSchema = z.object({
+  COMMERCE_PROVIDER: z.enum(["whop", "mock"]).default("whop"),
+  WHOP_ENVIRONMENT: z.enum(["sandbox", "production"]).default("sandbox"),
+  WHOP_API_KEY: z.string().optional(),
+  WHOP_COMPANY_ID: z.string().optional(),
+  WHOP_WEBHOOK_SECRET: z.string().optional(),
+  /** The Whop product id (`prod_…`) that maps to founder_bundle. */
+  WHOP_FOUNDER_PRODUCT_ID: z.string().optional(),
+  /** Optional Whop plan id (`plan_…`) when mapping should also pin the plan. */
+  WHOP_FOUNDER_PLAN_ID: z.string().optional(),
+  /** Optional API base override; WHOP_ENVIRONMENT picks the default. */
+  WHOP_BASE_URL: z.string().url().optional(),
+  /**
+   * Monthly AI generations the founder_access entitlement carries. No
+   * default on purpose: the business number is configured, not invented.
+   * Unset means the entitlement adds no allowance and the existing
+   * AI_MONTHLY_DEFAULT_LIMIT continues to apply.
+   */
+  FOUNDER_MONTHLY_AI_ALLOWANCE: z.coerce.number().int().min(0).optional(),
+  /**
+   * Entitlement gating switch. "off" (default) preserves current behavior
+   * for existing/dev/test users; "on" makes paid features require an
+   * entitlement. This is the explicit, non-production-default bypass —
+   * flipping it on is a deliberate launch step (docs/entitlements.md).
+   */
+  COMMERCE_GATING: z.enum(["off", "on"]).default("off"),
+  /**
+   * Comma-separated Clerk user ids with admin access to the commerce
+   * dashboard. Server-side only; empty means no admins exist.
+   */
+  ADMIN_CLERK_USER_IDS: z.string().optional(),
+});
+
 export type ServerEnv = z.infer<typeof serverEnvSchema>;
 export type AiEnv = z.infer<typeof aiEnvSchema>;
+export type CommerceEnv = z.infer<typeof commerceEnvSchema>;
 
 let cachedServerEnv: ServerEnv | null = null;
 let cachedAiEnv: AiEnv | null = null;
+let cachedCommerceEnv: CommerceEnv | null = null;
 
 /**
  * Parse and cache server environment variables. Throws a descriptive error
@@ -107,6 +154,41 @@ export function getAiEnv(): AiEnv {
   return cachedAiEnv;
 }
 
+/**
+ * Parse and cache commerce environment variables. Never echoes values.
+ * Absent Whop credentials are NOT an error here — operations that need
+ * them fail with a typed "not-configured" error at call time instead.
+ */
+export function getCommerceEnv(): CommerceEnv {
+  if (cachedCommerceEnv) return cachedCommerceEnv;
+
+  const result = commerceEnvSchema.safeParse({
+    COMMERCE_PROVIDER: process.env.COMMERCE_PROVIDER,
+    WHOP_ENVIRONMENT: process.env.WHOP_ENVIRONMENT,
+    WHOP_API_KEY: process.env.WHOP_API_KEY,
+    WHOP_COMPANY_ID: process.env.WHOP_COMPANY_ID,
+    WHOP_WEBHOOK_SECRET: process.env.WHOP_WEBHOOK_SECRET,
+    WHOP_FOUNDER_PRODUCT_ID: process.env.WHOP_FOUNDER_PRODUCT_ID,
+    WHOP_FOUNDER_PLAN_ID: process.env.WHOP_FOUNDER_PLAN_ID,
+    WHOP_BASE_URL: process.env.WHOP_BASE_URL,
+    FOUNDER_MONTHLY_AI_ALLOWANCE: process.env.FOUNDER_MONTHLY_AI_ALLOWANCE,
+    COMMERCE_GATING: process.env.COMMERCE_GATING,
+    ADMIN_CLERK_USER_IDS: process.env.ADMIN_CLERK_USER_IDS,
+  });
+
+  if (!result.success) {
+    const issues = result.error.issues
+      .map((issue) => `- ${issue.path.join(".")}: ${issue.message}`)
+      .join("\n");
+    throw new Error(
+      `Invalid commerce environment configuration:\n${issues}\nSee .env.example for the required variables.`,
+    );
+  }
+
+  cachedCommerceEnv = result.data;
+  return cachedCommerceEnv;
+}
+
 export function getClientEnv() {
   const result = clientEnvSchema.safeParse({
     NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY,
@@ -126,4 +208,5 @@ export function getClientEnv() {
 export function resetEnvCacheForTesting() {
   cachedServerEnv = null;
   cachedAiEnv = null;
+  cachedCommerceEnv = null;
 }

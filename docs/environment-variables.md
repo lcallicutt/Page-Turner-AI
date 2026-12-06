@@ -49,6 +49,26 @@ from a storage URL — every download is streamed through
 `GET /api/exports/[exportId]/download` after an ownership check. See
 `docs/export-storage.md`.
 
+## Commerce (Phase 8)
+
+| Variable                           | Purpose                                                                                                                                                   |
+| ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `COMMERCE_PROVIDER`                | `whop` (default) or `mock` (tests/dev — no credentials, no network).                                                                                      |
+| `WHOP_ENVIRONMENT`                 | `sandbox` (default) or `production` — selects the API base URL. Separate credentials per environment (`docs/whop-sandbox.md`).                            |
+| `WHOP_API_KEY`                     | Server-side Whop API key. Optional until commerce operations run; missing key = typed graceful failure, never a crash.                                    |
+| `WHOP_COMPANY_ID`                  | Whop company id (`biz_…`); used by the sandbox verification script.                                                                                       |
+| `WHOP_WEBHOOK_SECRET`              | Signing secret of the Whop webhook endpoint. Required for webhook verification only.                                                                      |
+| `WHOP_FOUNDER_PRODUCT_ID`          | The Founder Bundle's Whop product id (`prod_…`) — the ONLY recognition key for the mapping. Never hardcoded in source.                                    |
+| `WHOP_FOUNDER_PLAN_ID`             | Optional plan id (`plan_…`) pin.                                                                                                                          |
+| `WHOP_BASE_URL`                    | Optional API base override; `WHOP_ENVIRONMENT` picks the default.                                                                                         |
+| `FOUNDER_MONTHLY_AI_ALLOWANCE`     | Monthly AI generations `founder_access` carries. Business decision — **no code default**; unset means the entitlement adds no allowance.                  |
+| `COMMERCE_GATING`                  | `off` (default — entitlements recorded, not enforced) or `on`. Flipping on is a launch step; run `npm run migrate:legacy` first (`docs/entitlements.md`). |
+| `ADMIN_CLERK_USER_IDS`             | Comma-separated Clerk user ids with access to `/dashboard/admin/commerce`. Empty = no admins.                                                             |
+| `NEXT_PUBLIC_FOUNDER_CHECKOUT_URL` | Public checkout destination for the pricing-page CTA; unset renders a coming-soon state.                                                                  |
+
+All commerce variables are lazily validated (`getCommerceEnv`) so
+builds, tests, and non-commerce pages never require them.
+
 ## Test-only
 
 | Variable                                           | Purpose                                                                                                                                                      |

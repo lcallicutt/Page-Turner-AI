@@ -34,6 +34,8 @@ export default defineConfig({
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,
     // Hermetic auth-bypass mode — see middleware.ts and docs/testing.md.
-    env: { E2E_TESTING: "1" },
+    // COMMERCE_PROVIDER=mock keeps the webhook route exercising the real
+    // signature-rejection path without Whop credentials.
+    env: { E2E_TESTING: "1", COMMERCE_PROVIDER: "mock" },
   },
 });

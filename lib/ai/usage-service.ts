@@ -1,7 +1,15 @@
 import "server-only";
-import { and, eq, gte, ne, sql } from "drizzle-orm";
+import { and, eq, gte, isNull, ne, or, sql } from "drizzle-orm";
 import { getDb } from "@/lib/db";
-import { aiGenerations, aiUsagePeriods, userAccess } from "@/db/schema";
+import {
+  aiCreditLedger,
+  aiGenerations,
+  aiUsagePeriods,
+  entitlementDefinitions,
+  entitlements,
+  userAccess,
+  users,
+} from "@/db/schema";
 import { getAiEnv } from "@/lib/env";
 import { AiError } from "./errors";
 import { generationWeight, type GenerationWeight } from "./types";
@@ -32,13 +40,35 @@ export function currentPeriodStart(now: Date = new Date()): string {
   return `${year}-${month}-01`;
 }
 
+/** Where a user's base monthly allowance came from, for the account UI. */
+export interface AllowanceBreakdown {
+  /** The base monthly allowance before extra credits. */
+  base: number;
+  baseSource: "user-override" | "entitlement" | "default";
+  /** Which entitlement supplied the base, when baseSource is "entitlement". */
+  entitlementKey: string | null;
+  /** Net non-expired extra credits from the additive ledger. */
+  extraCredits: number;
+  /** base + extraCredits — what reserveUsageSlot enforces. */
+  effectiveLimit: number;
+}
+
 /**
- * The monthly limit that applies to a user: their per-user override from
- * user_access when set, otherwise the configured default. A per-user value
- * of 0 means "no override" rather than "no access" — entitlement gating is
- * a payments concern that arrives with Stripe in a later phase.
+ * The monthly limit that applies to a user, resolved in precedence order:
+ *
+ * 1. Per-user override in user_access (admin-set; 0 means "no override").
+ * 2. The largest `default_ai_allowance` among the user's ACTIVE
+ *    entitlements' definitions (Phase 8: founder_access carries the
+ *    configured FOUNDER_MONTHLY_AI_ALLOWANCE). Zero allowances rank
+ *    below the default — an entitlement never REDUCES access.
+ * 3. The environment default (AI_MONTHLY_DEFAULT_LIMIT).
+ *
+ * Plus, additively: the net of non-expired ai_credit_ledger deltas
+ * (future credit-pack purchases, admin adjustments). Credits add to the
+ * month's capacity; they never replace the base. There is no unlimited
+ * representation anywhere in this computation.
  */
-export async function resolveMonthlyLimit(userId: string): Promise<number> {
+export async function resolveAllowanceBreakdown(userId: string): Promise<AllowanceBreakdown> {
   const db = getDb();
   const [access] = await db
     .select({ aiMonthlyLimit: userAccess.aiMonthlyLimit })
@@ -46,8 +76,78 @@ export async function resolveMonthlyLimit(userId: string): Promise<number> {
     .where(eq(userAccess.userId, userId))
     .limit(1);
 
+  const [user] = await db
+    .select({ clerkUserId: users.clerkUserId })
+    .from(users)
+    .where(eq(users.id, userId))
+    .limit(1);
+
+  let entitlementAllowance = 0;
+  let entitlementKey: string | null = null;
+  let extraCredits = 0;
+
+  if (user?.clerkUserId) {
+    const rows = await db
+      .select({
+        entitlementKey: entitlements.entitlementKey,
+        allowance: entitlementDefinitions.defaultAiAllowance,
+      })
+      .from(entitlements)
+      .innerJoin(
+        entitlementDefinitions,
+        eq(entitlements.entitlementKey, entitlementDefinitions.entitlementKey),
+      )
+      .where(
+        and(eq(entitlements.clerkUserId, user.clerkUserId), eq(entitlements.status, "active")),
+      );
+    for (const row of rows) {
+      if (row.allowance > entitlementAllowance) {
+        entitlementAllowance = row.allowance;
+        entitlementKey = row.entitlementKey;
+      }
+    }
+
+    const [credit] = await db
+      .select({
+        total: sql<number>`coalesce(sum(${aiCreditLedger.creditDelta}), 0)`.mapWith(Number),
+      })
+      .from(aiCreditLedger)
+      .where(
+        and(
+          eq(aiCreditLedger.clerkUserId, user.clerkUserId),
+          or(isNull(aiCreditLedger.expiresAt), gte(aiCreditLedger.expiresAt, new Date())),
+        ),
+      );
+    extraCredits = Math.max(credit?.total ?? 0, 0);
+  }
+
   const override = access?.aiMonthlyLimit ?? 0;
-  return override > 0 ? override : getAiEnv().AI_MONTHLY_DEFAULT_LIMIT;
+  let base: number;
+  let baseSource: AllowanceBreakdown["baseSource"];
+  if (override > 0) {
+    base = override;
+    baseSource = "user-override";
+  } else if (entitlementAllowance > 0) {
+    base = entitlementAllowance;
+    baseSource = "entitlement";
+  } else {
+    base = getAiEnv().AI_MONTHLY_DEFAULT_LIMIT;
+    baseSource = "default";
+    entitlementKey = null;
+  }
+
+  return {
+    base,
+    baseSource,
+    entitlementKey: baseSource === "entitlement" ? entitlementKey : null,
+    extraCredits,
+    effectiveLimit: base + extraCredits,
+  };
+}
+
+export async function resolveMonthlyLimit(userId: string): Promise<number> {
+  const breakdown = await resolveAllowanceBreakdown(userId);
+  return breakdown.effectiveLimit;
 }
 
 /** Current-month usage for the account page and pre-flight UI checks. */
